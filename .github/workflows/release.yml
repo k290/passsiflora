@@ -77,9 +77,11 @@ jobs:
       - name: Logs
         if: failure()
         run: tail -30 /root/pari_conf.log /root/pari_make.log || true
+      # NF_FDVERIFY=1: every polynomial the field-discriminant pre-test rejects also goes through discf, and one that passes
+      # stops the program (exit code 7, a DIFF here).  The other platforms run the suite as the volunteers' tasks do.
       - name: Test the CPU program on all work units
         run: |
-          bash build/test-suite-unix.sh /root/pkb/GetDecics_cpu /root/upstream/Test/dataFiles $(nproc) | tee suite.txt
+          NF_FDVERIFY=1 bash build/test-suite-unix.sh /root/pkb/GetDecics_cpu /root/upstream/Test/dataFiles $(nproc) | tee suite.txt
           grep -q 'SUMMARY: MATCH 31  DIFF 0' suite.txt
       - uses: actions/upload-artifact@v4
         with:
