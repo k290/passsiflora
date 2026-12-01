@@ -41,7 +41,7 @@
 ! All inner loops vectorise across polynomials (BLK lanes).  Earlier versions
 ! ran the last six stages with primes 2^24 < q < 2^25 in 32-bit lanes, a
 ! legacy of the floating-point filter, whose cheap single-precision stage
-! covered only q < 2^10 (docs/whitepaper.tex, Section 9.2, "The prime split").
+! covered only q < 2^10 (docs/whitepaper.tex, Section 10.2, "The prime split").
 !
 ! Contract (docs/whitepaper.tex, Section "The contract with the application"):
 !  * pdf_init(numP, pSet): pSet(1:numP) is the set S of primes that the exact

@@ -1,4 +1,4 @@
-# The compiled filter on complete sets of polynomials at tiny primes (docs/whitepaper.tex, Section 8, "The
+# The compiled filter on complete sets of polynomials at tiny primes (docs/whitepaper.tex, Section 9, "The
 # compiled filter on complete sets at tiny primes").  For each tiny prime q (= 1 mod 4, not dividing 10) a filter is built from
 # ../src/pdfilter.f90 with build-linux.sh whose prime table holds only q.  The only change is the two search constants QSTART
 # and QSTOP (sed; the guard QMIN = 11 and every other line are as shipped).  test_tiny.cpp then runs every polynomial of a set

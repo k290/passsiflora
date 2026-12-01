@@ -61,7 +61,7 @@ polynomial; a GPU task stops with an error (exit status 6).  `NF_GPUCHECK=1` com
 ## How fast?
 
 The integer filter is faster than the floating-point filter it replaced, on the CPU and on the GPU.  The measurements, and where the
-time goes, are in the whitepaper, Section 9 "Performance".
+time goes, are in the whitepaper, Section 10 "Performance".
 
 ## Downloads
 
