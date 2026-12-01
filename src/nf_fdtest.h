@@ -30,7 +30,7 @@
 #define NF_FD_BOUND 100000
 
 static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false;
-static long nfFdBound = NF_FD_BOUND;
+static long long nfFdBound = NF_FD_BOUND;
 static std::vector<ulong> nfFdPrimes;            // the primes below nfFdBound
 static long long nfFdCalls = 0, nfFdRejected = 0;
 static double nfFdTimePre = 0, nfFdTimeDiscf = 0;
@@ -45,7 +45,7 @@ static double nfFdNow()
 
 static void nfFdReport()
 {
-  fprintf(stderr, "NF_FDTEST calls=%lld rejected=%lld pretest=%.3f s discf=%.3f s bound=%ld%s\n",
+  fprintf(stderr, "NF_FDTEST calls=%lld rejected=%lld pretest=%.3f s discf=%.3f s bound=%lld%s\n",
           nfFdCalls, nfFdRejected, nfFdTimePre, nfFdTimeDiscf, nfFdBound, nfFdOff ? " (off)" : "");
 }
 
@@ -56,12 +56,14 @@ static void nfFdSetup()
   const char *v = getenv("NF_NOFDTEST");  nfFdOff = (v && *v=='1');
   v = getenv("NF_FDVERIFY");  nfFdVerify = (v && *v=='1');
   v = getenv("NF_VERIFY");    if(v && *v=='1') nfFdVerify = true;
-  v = getenv("NF_FDBOUND");   if(v && atol(v) >= 2) nfFdBound = atol(v);
-  std::vector<char> comp(nfFdBound, 0);          // sieve of Eratosthenes below nfFdBound
-  for(long p = 2; p < nfFdBound; p++) {
-    if(comp[p]) continue;
+  v = getenv("NF_FDBOUND");   if(v && atoll(v) >= 2 && atoll(v) <= 100000000LL) nfFdBound = atoll(v);
+  // Sieve of Eratosthenes below nfFdBound, in long long: TgtMartinet.h undefines PARI's "long" macro, so in this file a
+  // long has 32 bits on Windows (and on 32-bit ARM), and p*p would overflow for p > 46340.
+  std::vector<char> comp((size_t)nfFdBound, 0);
+  for(long long p = 2; p < nfFdBound; p++) {
+    if(comp[(size_t)p]) continue;
     nfFdPrimes.push_back((ulong)p);
-    for(long m = p*p; m < nfFdBound; m += p) comp[m] = 1;
+    for(long long m = p*p; m < nfFdBound; m += p) comp[(size_t)m] = 1;
     }
   atexit(nfFdReport);
 }
