@@ -247,6 +247,7 @@ None is needed to run the programs; to choose a GPU by hand, use `--device N` or
 | `NF_FDVERIFY=1` | also run `discf` on every polynomial the pre-test rejects; exit status 7 if one passes |
 | `NF_FDBOUND=N` | trial primes of the pre-test below N (default 100000), for measurements |
 | `NF_FDSTATS=1` | print the pre-test's counts and times (`NF_FDTEST …`) when the search has finished (also with `NF_FDVERIFY=1`) |
+| `NF_FDDUMP=file` | append every polynomial that reaches the field-discriminant stage to file (`S;f`), for `pdfilter_Test/fdtest_checks.sh` |
 | `NF_FORCE_BASE=1` | use the baseline (SSE2) filter build |
 | `NF_GENERAL_ALL=1` | send every lane through the general chain |
 | `NF_GPU=0` | run a GPU program on the CPU (the MUSA program: leave the card alone) |

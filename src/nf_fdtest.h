@@ -38,11 +38,13 @@
 // its 64-bit words with a 32-bit long (signe() of a large integer came out 0, and the pre-test rejected nothing there).
 // The inline functions were compiled inside pari.h, with PARI's definition.
 
-// B = 10^5: on the proposal's three units the stage (pre-test + the discf calls left) took 1.4, 6.3 and 10.3 s against
-// 10.6, 24.6 and 30.3 s without it (B = 1000: 3.0, 10.1, 13.2 s); trial division is cheap next to the factorizations.
+// B = 10^5 (whitepaper, "The bound B and the cap Q"): B changes only the speed, never the result.  On the 122,092
+// polynomials that reach the stage in the 31 test work units the stage takes 33.3 s at B = 10^5 against 143.6 s without the
+// pre-test, 6.1% above the floor that no B, measured or not, can beat; B = 3*10^4 and 3*10^5 cost 5 and 8% more.
 #define NF_FD_BOUND 100000
 
-// Q: step 3 tries q only when q < 2^NF_FD_QBITS, so that its primality proof is cheap (whitepaper, "The cap on q").
+// Q: step 3 tries q only when q < 2^NF_FD_QBITS, so that its primality proof is cheap (BPSW); on the 31 units removing
+// the cap rejects no further polynomial (same section).
 #define NF_FD_QBITS 64
 
 static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false, nfFdStats = false;
@@ -52,7 +54,7 @@ static std::vector<ulong> nfFdPrimes;            // the primes below nfFdBound
 static int64_t nfFdCalls = 0, nfFdRejected = 0;
 static int64_t nfFdTries = 0, nfFdDedCalls = 0, nfFdStep3 = 0;   // trial divisions, Dedekind tests, step-3 attempts (cost model)
 static int64_t nfFdQBig = 0, nfFdQMaxBits = 0;                    // step 3: cofactor bases q >= 2^64, and the largest q's bits
-static double nfFdTimePre = 0, nfFdTimeDiscf = 0;
+static double nfFdTimePre = 0, nfFdTimeDiscf = 0, nfFdTimeStep3 = 0;   // nfFdTimeStep3: step 3 alone (cost model)
 static char nfFdLastPrime[64];                   // the prime of the last rejection (NF_FDVERIFY's message)
 static FILE *nfFdDump = NULL;                    // NF_FDDUMP: every polynomial that reaches the stage, for measurements
 
@@ -186,12 +188,15 @@ static int nfFdPretest(GEN f, GEN Sg, int numPrimes)
     }
   // Step 3: what is left a power of a prime q (q is proved prime; below 2^nfFdQBits the proof is cheap, larger q are left).
   if(!is_pm1(N)) {
+    double t3 = nfFdNow();
     GEN q = N;
     if(!Z_isanypower(N, &q))  q = N;
     nfFdStep3++;
     if(expi(q) >= 64)  nfFdQBig++;
     if(expi(q) + 1 > nfFdQMaxBits)  nfFdQMaxBits = expi(q) + 1;
-    if(expi(q) < nfFdQBits && isprime(q) && (nfFdDedCalls++, nfDedekindOk(f, q))) { nfFdNote(q);  avma = av;  return 1; }
+    int r = expi(q) < nfFdQBits && isprime(q) && (nfFdDedCalls++, nfDedekindOk(f, q));
+    nfFdTimeStep3 += nfFdNow() - t3;
+    if(r) { nfFdNote(q);  avma = av;  return 1; }
     }
   avma = av;                                  // Step 4: undecided
   return 0;

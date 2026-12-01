@@ -808,7 +808,7 @@ $p\nmid\ind(f)$, and Proposition~\ref{prop:fdrule} applies.  Nothing before the 
 $\pm1$) with \code{nfFdPretest} in front; both callers use it, upstream's \code{testPolys} on the CPU path and \code{nfFinishPolys} on the GPU path.  The arithmetic
 is PARI's, as for \code{discf} itself: \code{ZX\_disc} for $D$, \code{FpX\_factor} for the factorization (its factors, monic with coefficients in $[0,p)$, are the
 lifts), \code{ZX\_mul} and \code{ZX\_sub} over $\Z$, \code{FpX\_gcd}, and \code{isprime} for $q$, which below $2^{64}$ is a proof (BPSW).  A $GH-f$ with a coefficient
-not divisible by $p$ cannot occur; the code checks it and stops the task.  $B=10^5$ (the timings below).
+not divisible by $p$ cannot occur; the code checks it and stops the task.  $B=10^5$ and the cap $2^{64}$ on $q$ are justified in Section~\ref{sec:fdbound}.
 
 \paragraph{Evidence} \stnum.  On the three work units of the proposal the program calls the stage $12{,}895$, $21{,}274$ and $21{,}012$ times and, with the
 proposal's bound $B=1000$, rejects $10{,}719$, $15{,}005$ and $14{,}530$ polynomials, exactly the counts of the proposal's GP code.  With \code{NF\_FDVERIFY=1} every rejected polynomial also goes through
@@ -831,7 +831,223 @@ CUDA task, first sf5 unit: time, CPU & $41.3$, $39.1$\,s & $27.0$, $24.7$\,s & &
 \end{tabular}
 \end{center}
 The pre-test itself takes $0.1$ to $0.13$\,ms per polynomial and grows little with $B$: the factorizations, not the trial divisions, are its cost.  In the CPU program
-the stage is $6$ to $14\%$ of a task, and the pre-test saves $5$ to $10\%$ of the task time.
+the stage is $6$ to $14\%$ of a task, and the pre-test saves $5$ to $10\%$ of the task time.  Section~\ref{sec:fdbound} measures the stage on all $31$ units at
+$14$ bounds.
+
+\subsection{The program and its contract}\label{sec:fdprog}
+
+The proofs above are about the mathematical pre-test.  This subsection proves that the program computes it and what it may rely on, in the manner of
+Section~\ref{sec:contract}, and Section~\ref{sec:fdbound} justifies its two parameters, the bound $B$ and the cap $Q$ on $q$.
+
+\paragraph{What the code is.}  \code{nfFieldDiscPasses(f, S)} is called by both callers after \code{isirreducible} and the increment of \code{irrCount}; it
+writes $f$ to the dump file when \code{NF\_FDDUMP} asks for it, runs \code{nfFdPretest} unless \code{NF\_NOFDTEST} is set, and either returns $0$ (rejected) or
+runs upstream's three lines (\code{nfFdStock}: \code{discf}, the division by the primes of $S$, the test for $\pm1$).  \code{nfFdPretest} is
+Definition~\ref{def:fdtest} with step~(2) over the list \code{nfFdPrimes} and step~(3) when $q<2^{Q}$ (\code{nfFdQBits}, $Q=64$); \code{nfDedekindOk(f,p)} is
+\code{dedekind\_ok}: \code{FpX\_factor}, the products $G$ and $H$ of the factors over $\Z$, $F=(GH-f)/p$, and the degree of $\gcd(\bar F,\bar G,\bar H)$.
+The polynomial is \code{mkpoln(11, gen\_1, ...)} of the enumeration's \code{int64} coefficients: monic of degree $10$, irreducible when the call is made.
+
+\begin{description}
+\item[(F1) Soundness.] For every $B\ge2$ and every $Q\ge0$: if \code{nfFdPretest} returns $1$, then $f$ fails the field-discriminant test.
+\item[(F2) Safety.] No integer overflow, out-of-bounds access, unbounded memory, or path that stops a correct task.
+\item[(F3) Integration.] The counters and the output file are those of GetDecics, and every platform rejects the same polynomials.
+\end{description}
+
+\begin{proposition}[Soundness for every bound]\label{prop:fdsound}\stproved
+(F1) holds.  The parameters $B$ and $Q$ only choose which primes the pre-test tries.
+\end{proposition}
+\begin{proof}
+A return value $1$ happens at a prime $p$ in two places.  In step~(2) $p$ is an entry of \code{nfFdPrimes}, which holds exactly the primes below $B$: the sieve
+marks $m=pk$ for every $p$ and every $k\ge p$, so every composite $c<B$ is marked by its smallest prime factor $p\le\sqrt c$, and a prime is never marked.  In
+step~(3) $p=q$ with \code{isprime}$(q)=1$, a primality proof for every size \stquoted{} (PARI's documentation of \code{isprime}; below $2^{64}$ BPSW, which has no
+pseudoprime there).  In both places $p\notin S$ (the primes of $S$ are skipped in step~(2) and divided out of $N$ in step~(1), so they divide no later $N$), $p$
+divides $N$, which divides $D=\disc f$, and \code{nfDedekindOk}$(f,p)=1$.  By Lemma~\ref{lem:fdgcd} below that is Dedekind's criterion at $p$, so
+$p\nmid\ind(f)$ by Theorem~\ref{thm:fdded} and $f$ fails by Proposition~\ref{prop:fdrule}.  Nothing in this argument depends on $B$ or $Q$.
+\end{proof}
+
+\begin{lemma}[What \code{nfDedekindOk} computes]\label{lem:fdgcd}\stproved
+\code{FpX\_factor}$(f,p)$ returns $[P,E]$ with $P_i$ distinct monic irreducible modulo $p$, coefficients in $[0,p)$, and $\prod P_i^{E_i}\equiv f\pmod p$
+\stquoted{} (PARI's documentation).  So the $P_i$ are monic lifts $\varphi_i$, the code's $G$ and $H$ are those of Theorem~\ref{thm:fdded}, $GH-f\equiv0\pmod p$
+(the code's check of this, which would stop the task with exit status $7$, cannot fire), and the return value is $1$ exactly when
+$\gcd(\bar F,\bar G,\bar H)=1$.
+\end{lemma}
+\begin{proof}
+$f$ is monic, so the factorization has leading coefficient $1$ and $GH=\prod P_i\prod P_i^{E_i-1}=\prod P_i^{E_i}\equiv f$.  The gcd of three polynomials over the
+field $\Fp$ is $1$ exactly when it has degree $0$ (it is not $0$, since $\bar G\ne0$), and \code{poldegree} returns that degree.
+\end{proof}
+
+\begin{lemma}[Nesting in $B$ and $Q$]\label{lem:fdnest}\stproved
+Let $R(B,Q)$ be the set of polynomials that the pre-test rejects.  If $B_1\le B_2$ and $Q_1\le Q_2$, then $R(B_1,Q_1)\subseteq R(B_2,Q_2)$.
+\end{lemma}
+\begin{proof}
+First $Q_1\le Q_2$ with $B$ fixed: step~(2) does not depend on $Q$, and step~(3) rejects at a prime $q<2^{Q_1}\le2^{Q_2}$.  Now $B_1\le B_2$ with $Q$ fixed.  The
+two runs treat the primes below $B_1$ in the same order with the same $N$, so a step-(2) rejection at $B_1$ is one at $B_2$.  Otherwise the run with $B_1$ rejects in
+step~(3): what is left of $N$ is $N_1=q^k$ with $q$ prime, $q<2^Q$, and the criterion holds at $q$.  Every prime below $B_1$ dividing $N$ was divided out (where the
+criterion held at one, that run would have rejected in step~(2)), so $q\ge B_1$.  In the run with $B_2$ the primes in $[B_1,B_2)$ other than $q$ do not divide
+$N_1$.  If $q<B_2$, that run reaches $p=q$ with $q\mid N$ and rejects there, the criterion being a property of $f$ and $q$ alone; if $q\ge B_2$, it reaches step~(3)
+with the same $N_1$ and rejects as the first.
+\end{proof}
+
+\noindent So a larger $B$ or $Q$ never loses a rejection: the parameters trade the cost of the pre-test against the \code{discf} calls it saves, and only that
+(Section~\ref{sec:fdbound}).
+
+\begin{proposition}[The same decisions on every platform]\label{prop:fddet}\stproved
+Whether the pre-test rejects $f$, and at which prime, is a function of $f$, $S$, $B$ and $Q$ alone.
+\end{proposition}
+\begin{proof}
+Every step is exact integer arithmetic in PARI (\code{ZX\_disc}, divisions, \code{umodiu}, \code{Z\_isanypower}, \code{isprime}), on the deterministic list of primes.
+\code{FpX\_factor} may use random choices (Cantor--Zassenhaus), but the factorization of $\bar f$ into monic irreducibles is unique up to order, the lifts are the
+representatives in $[0,p)$, and $G$, $H$ and the degree of the gcd do not depend on the order of the factors.
+\end{proof}
+
+\noindent This is what makes the release workflow's check meaningful: every build must reject exactly the polynomials of \code{build/fdtest-expected.txt}, and on
+Windows, where the pre-test compiled but did nothing (below), that check fails.
+
+\paragraph{Safety} \stproved.  Every constant of the code, with the reason it suffices:
+\begin{itemize}
+\item \emph{The primes of $S$}: an array of $8$; $|S|\le3$ by (A1).
+\item \emph{The sieve}: $B\le10^8$ (\code{NF\_FDBOUND} is refused above), so the sieve takes at most $10^8$ bytes and its products $p\cdot p\le10^{16}<2^{63}$ are
+  formed in \code{int64\_t}.  A trial divisor is below $10^8<2^{32}$, so it fits PARI's \code{ulong} also where that has $32$ bits (armhf).
+\item \emph{The prime of a rejection} is kept as text in $64$ bytes for \code{NF\_FDVERIFY}'s message: $q<2^{64}$ has at most $20$ digits, $p<10^8$ at most $8$.
+\item \emph{PARI's stack.}  The coefficients of $f$ are below $2^{63}$, so $|\disc f|\le10^{10}\,\|f\|_2^{18}<2^{1199}$ ($|\disc f|\le n^nM(f)^{2n-2}$ and
+  $M(f)\le\|f\|_2$ \stquoted{}); the lifts have coefficients below $p<2^{64}$, so every coefficient of $G$, $H$, $GH$ and $F$ is below $(2p)^{10}<2^{650}$.  The
+  objects are polynomials of degree at most $10$ with such coefficients and \code{FpX\_factor}'s matrices of size $10\times10$ over $\Fp$: a few kilobytes of a
+  stack of $300$\,MB.  Every function restores \code{avma} on every path, and the callers restore it after every polynomial.
+\item \emph{The word size on Windows.}  PARI defines \code{long} as \code{long long} on 64-bit Windows, and GetDecics' \code{TgtMartinet.h} undefines it after
+  including \code{pari.h}, so in the file that includes the pre-test a \code{long} has $32$ bits there.  PARI's word-size macros (\code{signe}, \code{lg},
+  \code{varn}, \code{degpol}, and the masks built from \code{1UL}) are therefore not used, only library functions and the inline functions of \code{pari.h},
+  which are compiled with PARI's definition (by inspection of the source; an earlier version used \code{signe} and rejected nothing on Windows).
+\item \emph{Paths that stop a task}: \code{nfDedekindOk}'s check cannot fire (Lemma~\ref{lem:fdgcd}), nor can \code{NF\_FDVERIFY}'s (Proposition~\ref{prop:fdsound}).
+\end{itemize}
+
+\paragraph{Integration} \stproved.  (F3) is the integration part of Theorem~\ref{thm:fdexact} and Proposition~\ref{prop:fddet}; the switches \code{NF\_FDSTATS} and
+\code{NF\_FDDUMP} only print and write.
+
+\subsection{The bound $B$ and the cap $Q$}\label{sec:fdbound}
+
+$B$ is how far step~(2) looks for a prime that proves a failure: it tries every prime $p<B$ outside $S$, one division of $N$ each, and a Dedekind test at those
+that divide $N$.  $Q$ bounds the one prime $q$ that step~(3) may try.  By Proposition~\ref{prop:fdsound} the pre-test is exact for every $B$ and $Q$, and by
+Lemma~\ref{lem:fdnest} a larger value never loses a rejection, so the choice is one of speed alone: a poor choice makes the stage slower, never wrong.  This
+subsection measures the stage as a function of $B$ on every polynomial that reaches it in the $31$ test work units, proves from the measurements how fast
+\emph{any} $B$ could be, not only the measured ones, and says where other data could give another answer.
+
+\paragraph{A model of the cost.}  For a polynomial $f$ that reaches the stage let $\delta_f$ be the time of upstream's three lines (\code{discf} and the test of
+$d_K$), which does not depend on $B$ or $Q$, and $\pi_f(B,Q)$ the time of the pre-test.  With $U(B,Q)$ the polynomials left undecided, the stage takes
+\[
+T(B,Q)=P(B,Q)+D(B,Q),\qquad P(B,Q)=\sum_f\pi_f(B,Q),\qquad D(B,Q)=\sum_{f\in U(B,Q)}\delta_f .
+\]
+Write $P_{12}(B,Q)$ for the part of $P$ spent in steps (1) and (2), and $T_0=\sum_{f\text{ passes}}\delta_f$.  The polynomials that pass are in every $U(B,Q)$
+(Proposition~\ref{prop:fdsound}), so $T(B,Q)\ge T_0$: no bound, no cap and no other exact pre-test sends fewer polynomials to \code{discf}.  The model takes an
+operation to cost the same time in every run; the measurements below say how far that holds on the test machine.
+
+\begin{proposition}[Every bound between two measured ones]\label{prop:fdinterval}\stproved{} in the model.
+Fix $Q$.  If $B_1\le B\le B_2$, then $T(B,Q)\ge P_{12}(B_1,Q)+D(B_2,Q)$.  For every $B\ge B_1$, $T(B,Q)\ge P_{12}(B_1,Q)+T_0$, and for every $B\le B_1$,
+$T(B,Q)\ge D(B_1,Q)$.
+\end{proposition}
+\begin{proof}
+The runs with $B_1$ and with $B\ge B_1$ treat the primes below $B_1$ in the same order with the same $N$ (the proof of Lemma~\ref{lem:fdnest}): a polynomial that the
+first rejects in step~(2), the second rejects at the same prime after the same work, and every other polynomial the second takes through all the primes below
+$B_1$ and then further.  So the second run spends on every $f$ at least the time of steps (1) and (2) of the first, and $P(B,Q)\ge P_{12}(B_1,Q)$.  By
+Lemma~\ref{lem:fdnest}, $U(B,Q)\supseteq U(B_2,Q)$ for $B\le B_2$, so $D(B,Q)\ge D(B_2,Q)$; $U(B,Q)$ contains the polynomials that pass, so $D(B,Q)\ge T_0$; and
+$P\ge0$.
+\end{proof}
+
+\noindent With measurements at $B_0<B_1<\dots<B_k$, every $B\ge2$ lies below $B_0$, in an interval $[B_i,B_{i+1}]$ or above $B_k$, so
+\[
+\min_{B\ge2}T(B,Q)\;\ge\;F=\min\Bigl(D(B_0,Q),\ \min_{0\le i<k}\bigl(P_{12}(B_i,Q)+D(B_{i+1},Q)\bigr),\ P_{12}(B_k,Q)+T_0\Bigr),
+\]
+a \emph{floor} for the best bound there is, computed from the measured runs alone.  If a measured bound comes close to $F$, no bound at all, measured or not, can
+do much better.
+
+\paragraph{The measurements} \stnum.  The Windows CPU program built from this tree, with \code{NF\_FDDUMP}, wrote the $122{,}092$ polynomials that reach the stage
+in the $31$ test work units ($68{,}666$ from the eleven \code{sf7\_DS-12x12} units, $53{,}177$ from the seven \code{sf5\_DS-16x12} units, $249$ from seven others; six
+units send none), and its outputs equal the truth files.  \code{pdfilter\_Test/test\_fdtest.cpp} runs the pre-test of \code{src/nf\_fdtest.h} on them, built in
+MSYS2 with the application's PARI~2.8, on one core of the i5-12500H (\code{start /affinity}); every $\delta_f$ is the faster of two runs of upstream's lines,
+every pass of the pre-test the fastest of three, the passes interleaved, $Q=64$ (\code{fdtest\_checks.sh} does all of it).  First the checks of the program: at
+$B=100$, $10^3$, $10^4$, $3\cdot10^4$, $10^5$, $3\cdot10^5$, $10^6$ and $10^7$, each with $Q=32$ and $Q=64$, the pre-test rejected no polynomial that passes ($83$ pass), the rejected sets were
+nested as Lemma~\ref{lem:fdnest} says, and a second pass at the default bound rejected the same polynomials at the same primes.
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{The stage on the $122{,}092$ polynomials of the $31$ test work units, $Q=64$: share of the $122{,}009$ failures rejected, polynomials left to
+\code{discf}, trial divisions (millions), Dedekind tests, the time $P$ of the pre-test, $D$ of \code{discf} on the polynomials left, and $T=P+D$, in seconds; the
+last two columns are $T$ with the pre-test's times halved ($r=1/2$) and doubled ($r=2$).  Without the pre-test the stage takes $143.6$\,s; $T_0=0.06$\,s.
+Below: the floor $F$ for every $B$.}\label{tab:fdbound}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+$B$ & rejected & left & divisions & Dedekind & $P$ & $D$ & $T$ & $r=1/2$ & $r=2$ \\ \midrule
+$100$ & $57.20\%$ & $52{,}299$ & $1.8$ & $230{,}042$ & $9.8$ & $67.0$ & $76.8$ & $71.9$ & $86.7$ \\
+$10^3$ & $77.94\%$ & $26{,}996$ & $8.4$ & $273{,}670$ & $11.0$ & $40.3$ & $51.3$ & $45.8$ & $62.2$ \\
+$3\cdot10^3$ & $83.95\%$ & $19{,}662$ & $18.1$ & $285{,}643$ & $11.6$ & $32.5$ & $44.1$ & $38.3$ & $55.7$ \\
+$10^4$ & $88.83\%$ & $13{,}710$ & $43.9$ & $294{,}811$ & $12.3$ & $26.2$ & $38.5$ & $32.4$ & $50.9$ \\
+$2\cdot10^4$ & $90.96\%$ & $11{,}108$ & $74.1$ & $298{,}724$ & $12.7$ & $23.4$ & $36.1$ & $29.8$ & $48.8$ \\
+$3\cdot10^4$ & $92.00\%$ & $9{,}843$ & $101.5$ & $300{,}615$ & $13.0$ & $22.1$ & $35.1$ & $28.6$ & $48.1$ \\
+$5\cdot10^4$ & $93.09\%$ & $8{,}519$ & $151.8$ & $302{,}625$ & $13.7$ & $20.6$ & $34.3$ & $27.5$ & $48.0$ \\
+$7\cdot10^4$ & $93.67\%$ & $7{,}801$ & $198.3$ & $303{,}727$ & $13.1$ & $19.8$ & $32.9$ & $26.4$ & $46.1$ \\
+$10^5$ & $94.19\%$ & $7{,}170$ & $265.3$ & $304{,}716$ & $14.2$ & $19.1$ & $33.3$ & $26.2$ & $47.5$ \\
+$1.5\cdot10^5$ & $94.64\%$ & $6{,}622$ & $369.9$ & $305{,}605$ & $15.4$ & $18.4$ & $33.8$ & $26.1$ & $49.1$ \\
+$2\cdot10^5$ & $94.91\%$ & $6{,}294$ & $469.7$ & $306{,}161$ & $16.4$ & $18.0$ & $34.4$ & $26.2$ & $50.9$ \\
+$3\cdot10^5$ & $95.25\%$ & $5{,}876$ & $659.7$ & $306{,}897$ & $18.6$ & $17.4$ & $36.0$ & $26.7$ & $54.7$ \\
+$10^6$ & $96.12\%$ & $4{,}822$ & $1848.8$ & $308{,}812$ & $33.2$ & $15.9$ & $49.0$ & $32.5$ & $82.2$ \\
+$3\cdot10^6$ & $96.81\%$ & $3{,}978$ & $4782.1$ & $310{,}338$ & $71.4$ & $14.6$ & $85.9$ & $50.3$ & $157.3$ \\ \midrule
+floor $F$ & & & & & & & $31.4$ & $24.7$ & $43.7$ \\
+$10^5$ above $F$ & & & & & & & $6.1\%$ & $5.9\%$ & $8.8\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Without the pre-test the stage takes $143.6$\,s; with it, $33.3$\,s at $B=10^5$.  The minimum lies in a flat valley: every measured bound from $5\cdot10^4$ to
+$2\cdot10^5$ is within $10\%$ of the floor $F=31.4$\,s, the best measured is $7\cdot10^4$ ($32.9$\,s, $5.0\%$ above $F$), and $10^5$ is $6.1\%$ above $F$ and $1.1\%$
+above the best measured.  So no bound whatever, measured or not, saves more than $1.9$\,s ($5.8\%$) of the $33.3$\,s at $B=10^5$ on these polynomials.  Below $10^4$ the
+\code{discf} calls left dominate; above $3\cdot10^5$ the trial divisions do, at about $13$\,ns each ($P$ grows by $38$\,s from $10^6$ to $3\cdot10^6$ for
+$2{,}933$ million more), while the Dedekind tests hardly grow ($230{,}042$ at $100$, $310{,}338$ at $3\cdot10^6$).  A bound three times too small or too large
+costs $5$ and $8\%$, ten times $16$ and $47\%$.  With the pre-test's times halved or doubled, which covers a processor on which the pre-test is relatively
+cheaper or dearer than here, $B=10^5$ stays within $5.9$ and $8.8\%$ of the floor of that case; the best measured bounds are then $1.5\cdot10^5$ and $7\cdot10^4$.
+
+\emph{Repeatability.}  On this laptop the time of one pass varies by up to about $30\%$, between runs and within one (other programs, the temperature): $P$ at $B=10^5$ was
+$14.0$ to $17.4$\,s in four runs, \code{discf} on all polynomials $143.6$ to $172.5$\,s.  This is why every time is a minimum of several, and why $F$ and the
+excess of $B=10^5$ over it are taken from one run.  A second run gave the same picture: $F=33.3$\,s, $B=10^5$ $6.0\%$ above it ($5.1$ and
+$10.6\%$ with the pre-test's times halved and doubled), the best measured $5\cdot10^4$, $0.8\%$ faster than $10^5$.
+
+\emph{The two searches separately.}  The best bound moves with the search.  In the eleven \code{sf7} units ($68{,}666$ polynomials, $99.4\%$ of the
+failures rejected at $B=10^5$) the best measured bound is $6\cdot10^4$ ($8.76$\,s), and $10^5$ takes $5.9\%$ more; their floor, $7.89$\,s, lies $11\%$ below every
+measured bound because it leaves out step~(3), which there decides a fifth of the failures and takes $0.7$\,s.  In the seven \code{sf5} units ($53{,}177$
+polynomials, $87.5\%$) the best measured bound is $1.2\cdot10^5$ ($24.50$\,s); $10^5$ takes $0.6\%$ more and is $2.7\%$ above their floor, $24.0$\,s ($8.6$ and $3.9\%$
+with the pre-test's times halved and doubled; this run went up to $10^7$).  Where step~(3) catches most of what trial division leaves (\code{sf7}), a larger $B$
+mostly adds divisions; where many polynomials stay undecided and each costs \code{discf} $2.7$\,ms (\code{sf5}), each further rejection is worth more.
+
+\paragraph{Where the failures are caught} \stnum.  These counts do not depend on the machine.  Of the $122{,}009$ failures, step~(2) alone (no step~(3)) rejects
+$50.8\%$ at a prime below $100$, $66.8\%$ below $10^3$, $75.1\%$ below $10^4$, $79.7\%$ below $10^5$, $82.0\%$ below $10^6$ and $84.7\%$ below $10^7$; $15.3\%$ have
+no rejecting prime below $10^7$.  Each decade above $10^4$ adds $2$ to $5\%$ of the failures while it multiplies the trial divisions of every polynomial still
+undecided by about ten.  Step~(3) decides most of the rest when one prime remains, and that is where the two searches differ, not in step~(2): step~(2) alone
+rejects $79.0\%$ of the failures of the \code{sf7} units and $80.5\%$ of those of the \code{sf5} units below $10^5$ (and leaves $15.3\%$ and $15.4\%$ without a
+rejecting prime below $10^7$), but with step~(3) the pre-test at $B=10^5$ rejects $99.4\%$ of the first and $87.5\%$ of the second.  In the \code{sf7} units
+what remains after the primes below $10^5$ is at most a $49$-bit $q$ or its power; in the \code{sf5} units, whose polynomials are larger (the largest coefficient is
+$2^{27.2}$ in the median, against $2^{24.5}$ in the \code{sf7} units, and the discriminant has degree $18$ in the coefficients), it is more often composite, $596$ times of $64$ bits or more (up to $77$).  A composite remainder goes to \code{discf} unless $B$ exceeds its smallest prime factor.
+
+\paragraph{The cap $Q$} \stnum.  $Q$ bounds the size of the prime that step~(3) must prove prime.  Below $2^{64}$ \code{isprime} is the BPSW test, which is a proof
+there and costs microseconds; above, PARI proves primality by Pocklington--Lehmer or APRCL, whose cost grows with the size \stquoted{} (PARI's documentation of
+\code{isprime}).  On the $31$ units at $B=10^5$ the pre-test rejects $110{,}783$ polynomials with $Q=32$, $114{,}922$ with $Q=64$, and the same $114{,}922$ with no cap:
+the $597$ remainders of $64$ bits or more (up to $77$) gave no rejection, and $Q=64$ costs the same as no cap ($37.2$ against $37.3$\,s in the same run).  $Q=32$
+loses $4{,}139$ rejections and makes the stage $13.6\%$ slower ($42.2$\,s).  So $Q=64$ keeps every proof cheap and, on these units, loses nothing.
+
+\paragraph{Where the risk lies.}  The choice of $B$ and $Q$ can only cost time (Proposition~\ref{prop:fdsound}).  Two things decide how much, and the $31$ units fix
+them only for the searches they come from.
+\begin{itemize}
+\item \emph{The ratio of the costs}: the price of a trial division and of a Dedekind test against that of \code{discf}, which depends on the processor, the
+  compiler and GMP.  Halving or doubling the pre-test's times (above) keeps $B=10^5$ within $11\%$ of the floor in both runs.  The GPU programs run the same CPU code for this
+  stage.
+\item \emph{The polynomials}: how many failures have their first rejecting prime near $B$, and how often the remainder after trial division is a single prime.
+  These depend on the search, through the size of the polynomials.  The test units come from searches~3 to~5 and from batch \code{DS12x12} of search~7; the only
+  unit of search~6 (\code{DS7x10}) sends no polynomial to the stage.  The batches being computed now are not among them: on the batch status page of
+  NumberFields@home (read on 1~December~2026), \code{DS16x12} of search~7 ($52.3\%$ done, $37.2$ million work units and $228$ days left), and \code{DS14x12},
+  \code{DS15x12} ($4\%$ done) and \code{DS16x11} ($1\%$) of search~6, whose \code{DS16x12} has not started (\code{DS13x12} is $88.6\%$ done).  By their batch
+  parameters they lie between the \code{sf7} units (\code{DS12x12}) and the \code{sf5} units (\code{DS16x12}) or equal the latter's.
+\end{itemize}
+Near the optimum a wrong bound costs little (three times too small or too large: $5$ to $8\%$ of the stage), and the pre-test's correctness does not depend on it.
+The measurement to make is the same on new data: ten work units each of search~7 \code{DS16x12} and of search~6 \code{DS14x12}, \code{DS15x12} and
+\code{DS16x11}, from Eric Driver.  The input files suffice: \code{fdtest\_checks.sh} makes the dumps with this program and compares its outputs with the truth
+files where there are some, and \code{NF\_FDVERIFY=1} checks every rejection.  If the floor moves away from $10^5$ there, $B$ changes in one line
+(\code{NF\_FD\_BOUND}) and \code{build/fdtest-expected.txt} is recorded again; no proof changes.
 
 %======================================================================
 \section{Evidence}\label{sec:evidence}
@@ -1271,7 +1487,8 @@ claim & status & rests on \\ \midrule
 (C2) safety & \stproved & range proofs, size limits, the masked-loop lemma; assumes (S2), (S3) (start-up check), the CPU's report of AVX2/FMA \\
 (C3) integration & \stproved{} \stnum & the glue proposition; $31$ units in both builds and through OpenCL and CUDA; assumes (A2) \\
 GPU filter & \stproved & Theorem E; assumes the device compiler and device correct (tested on the device at start-up), host and device code of one format (checked at start-up) \\
-field-discriminant pre-test & \stproved{} \stnum & Theorem~\ref{thm:fdexact}; the index formula (quoted); assumes PARI's \code{ZX\_disc}, \code{FpX\_factor}, \code{FpX\_gcd} and \code{isprime} correct, as the program already does for \code{discf}; \code{NF\_FDVERIFY} on the $31$ units \\ \midrule
+field-discriminant pre-test & \stproved{} \stnum & Theorem~\ref{thm:fdexact}; (F1)--(F3) for every $B$ and $Q$ (Section~\ref{sec:fdprog}); the index formula (quoted); assumes PARI's \code{ZX\_disc}, \code{FpX\_factor}, \code{FpX\_gcd} and \code{isprime} correct, as the program already does for \code{discf}; \code{NF\_FDVERIFY} on the $31$ units; \code{test\_fdtest} at $15$ bounds and two caps \\
+$B$ and $Q$ of the pre-test & \stnum & speed only (Proposition~\ref{prop:fdsound}); on the $31$ units $B=10^5$ is within $6.1\%$ of the floor of every bound (Proposition~\ref{prop:fdinterval}), $Q=64$ loses no rejection; not measured on the batches now computed \\ \midrule
 compiler correctness & \stassume & tiny-prime test, arithmetic checks with two GCC versions, oracle test, start-up check; docs/BUILDING.md names the checked compilers \\
 (S2), (S3) & \stassume & as above, on x86-64 with GCC~15.2 and~16.2; in every build the start-up check switches the filter off if the compiled loads or reductions disagree with exact values \\
 (H) & \stassume & the enumeration's search region (the GetDecics author's statement); no overflow on $733{,}855$ real candidates and shifts, largest value $2^{59.45}$ against $2^{63}$; none among the $14{,}846{,}153{,}955$ polynomials of the $31$ test work units \\
@@ -1289,6 +1506,14 @@ compiler correctness & \stassume & tiny-prime test, arithmetic checks with two G
 \item The GPU filter was tested on the CPU and on one NVIDIA card; AMD, Intel and MUSA devices were not tested.  The program checks the filter on every device at
   start-up.
 \item The searches use $S=\{2,5\}$; other sets were tested on fewer polynomials.
+\item The bound $B$ and the cap $Q$ of the field-discriminant pre-test are measured on the test work units, which come from searches~3 to~5 and batch
+  \code{DS12x12} of search~7, not on the batches now computed (Section~\ref{sec:fdbound}, ``Where the risk lies'').  A poor choice there costs speed, not
+  results.
+\item The polynomials that the pre-test leaves undecided take $73\%$ of the stage's time in the \code{sf5} units ($17.9$ of $24.6$\,s at $B=10^5$).  For $6{,}613$
+  of their $6{,}652$ failures what remains of $N$ after the primes below $B$ is a composite of at most $77$ bits with prime factors of $17$ to $44$ bits \stnum{}
+  (a scratch analysis, not in the repository): no bound $B$ of reasonable size reaches them.  The criterion at one of those prime factors rejects every one of
+  the $6{,}613$, but factoring the remainders with PARI's \code{Z\_factor} took $16.0$\,s, about as long as \code{discf} on them, which has to factor the same
+  numbers.  They are the part of the stage that no choice of $B$ removes.
 \item On 64-bit Windows the speed of the AVX2 filter depends on where the stack lies in a run, by up to about $16\%$ on a work unit where every polynomial takes
   \code{chain\_general} (Section~\ref{sec:split}).  A remedy is measured but not in the patch (Appendix~\ref{app:stack}).  The program's output is not affected.
 \end{itemize}
@@ -1313,6 +1538,9 @@ command & checks \\ \midrule
 \code{python3 checks.py} & the mathematics (resultants, both chains, the size-limit computation) with independent exact models; the limits in the source
 against the computed ones; every citation of this paper in the repository \\
 \code{build/test-suite-unix.sh PROGRAM DATADIR} (repository root) & the $31$ test work units against their truth files \\
+\code{APP=... DATA=... bash fdtest\_checks.sh} (Linux, or MSYS2 with \code{PARI=}; \code{CORE=n} pins the timings) & the field-discriminant pre-test on every
+polynomial that reaches the stage: exactness, nesting and repeatability at every $B$ and $Q$, Table~\ref{tab:fdbound} with its floor, where the failures are
+caught \\
 \bottomrule
 \end{tabularx}
 \end{center}
