@@ -19,6 +19,12 @@ defaults:
 
 env:
   QUICK_WUS: sf5_DS-14x11_Grp16409of705883 sf5_DS-14x11_Grp33043of705883
+  # Every suite also checks that the field-discriminant pre-test works on that build: the programs print its counts
+  # (NF_FDSTATS=1), and test-suite-unix.sh counts a unit as a DIFF unless they equal build/fdtest-expected.txt.  The test
+  # is exact integer arithmetic, so every build must reject the same polynomials; a build where it silently does nothing
+  # (as on Windows before 2f9c2c5) fails here although its output is right.
+  NF_FDSTATS: '1'
+  FDEXPECT: build/fdtest-expected.txt
 
 jobs:
   cuda-kernel:
@@ -78,7 +84,8 @@ jobs:
         if: failure()
         run: tail -30 /root/pari_conf.log /root/pari_make.log || true
       # NF_FDVERIFY=1: every polynomial the field-discriminant pre-test rejects also goes through discf, and one that passes
-      # stops the program (exit code 7, a DIFF here).  The other platforms run the suite as the volunteers' tasks do.
+      # stops the program (exit code 7, a DIFF here).  The other platforms run the suite as the volunteers' tasks do (with the
+      # counts check of NF_FDSTATS / FDEXPECT above, which only prints a line).
       - name: Test the CPU program on all work units
         run: |
           NF_FDVERIFY=1 bash build/test-suite-unix.sh /root/pkb/GetDecics_cpu /root/upstream/Test/dataFiles $(nproc) | tee suite.txt
@@ -195,7 +202,7 @@ jobs:
           rm -rf pk/pari/O*   # upstream commits a prebuilt x86-64 PARI
       - name: Build and test in an emulated Ubuntu 22.04
         run: |
-          docker run --rm --platform linux/arm/v7 -v "$PWD":/w -w /w -e HOME=/w -e QUICK_WUS ubuntu:22.04 bash -c '
+          docker run --rm --platform linux/arm/v7 -v "$PWD":/w -w /w -e HOME=/w -e QUICK_WUS -e NF_FDSTATS -e FDEXPECT ubuntu:22.04 bash -c '
             set -e
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential gfortran libgmp-dev libboinc-app-dev bison perl python3 git ca-certificates > /dev/null
@@ -387,6 +394,7 @@ jobs:
         uses: vmactions/freebsd-vm@v1
         with:
           release: '14.3'
+          envs: 'NF_FDSTATS FDEXPECT'
           usesh: true
           mem: 8192
           copyback: true

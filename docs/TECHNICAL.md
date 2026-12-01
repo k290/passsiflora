@@ -227,6 +227,10 @@ the first 5 million (0 to 10 in the test units), so it is the self-test that che
   the polynomial counts or the filter's survivors differ.
 * `NF_FDVERIFY=1` (also turned on by `NF_VERIFY=1`) runs `discf` on every polynomial the field-discriminant pre-test
   rejects and stops the task (exit status 7) if one passes; the release workflow runs the 31 units on Linux x86-64 so.
+* Every suite of the release workflow also checks that the pre-test works on that build: with `NF_FDSTATS=1` each unit
+  prints its counts, and `build/test-suite-unix.sh` with `FDEXPECT=build/fdtest-expected.txt` counts a unit as a DIFF
+  unless they equal the expected ones. The pre-test is exact integer arithmetic, so every platform rejects the same
+  polynomials; a build whose output is right but whose pre-test does nothing (Windows before commit `2f9c2c5`) fails.
 * Debug builds with `-DNF_CHECK_SQRT -DNF_CHECK_PRUNE` evaluate the original enumeration
   conditions next to the shortcuts.
 * Kill/resume tests for the CPU and the GPU app.

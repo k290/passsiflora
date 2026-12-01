@@ -1,0 +1,36 @@
+# The field-discriminant pre-test's counts on upstream's 31 test work units, with the default bound B = 100000
+# (src/nf_fdtest.h): <work unit> <calls = polynomials reaching the stage> <rejected>.  Every build must give exactly
+# these (build/test-suite-unix.sh with FDEXPECT=this file and NF_FDSTATS=1).  Recorded 1 December 2026 with the Linux
+# x86-64 program of the release workflow; units where no polynomial reaches the stage have 0 0.  A change of B or of
+# the pre-test changes the rejections: record them again and check them with NF_FDVERIFY=1.
+sf3_DS-15x271_Grp47of6553600 0 0
+sf3_DS-16x270_Grp74of3932160 11 9
+sf3_DS-16x271-1_Grp99of2000000 0 0
+sf3_DS-16x271-25_Grp79of2000000 1 1
+sf4_DS-13x271-25_Grp98of200000 66 56
+sf4_DS-15x271_Grp8of819200 0 0
+sf4_DS-16x271_Grp3of1638400 1 1
+sf5_DS-14x11_Grp10973of705883 75 61
+sf5_DS-14x11_Grp16409of705883 0 0
+sf5_DS-14x11_Grp33043of705883 93 82
+sf5_DS-14x11_Grp92650of705883 2 2
+sf5_DS-16x12_Grp122096of1600000 4 3
+sf5_DS-16x12_Grp18648of1600000 10878 9249
+sf5_DS-16x12_Grp40482of1600000 6 1
+sf5_DS-16x12_Grp529242of1600000 0 0
+sf5_DS-16x12_Grp64300of1600000 21274 19226
+sf5_DS-16x12_Grp82890of1600000 21012 18024
+sf5_DS-16x12_Grp90of1600000 3 1
+sf6_DS-7x10_Grp16925of160000 0 0
+sf7_DS-12x12_Grp164787of1000000 22 18
+sf7_DS-12x12_Grp215702of1000000 9929 9816
+sf7_DS-12x12_Grp248924of1000000 9372 9325
+sf7_DS-12x12_Grp393015of1000000 12813 12706
+sf7_DS-12x12_Grp497804of1000000 44 34
+sf7_DS-12x12_Grp524423of1000000 53 43
+sf7_DS-12x12_Grp766843of1000000 13248 13203
+sf7_DS-12x12_Grp769098of1000000 10219 10146
+sf7_DS-12x12_Grp811471of1000000 12895 12858
+sf7_DS-12x12_Grp881552of1000000 20 16
+sf7_DS-12x12_Grp895023of1000000 18 14
+sf7_DS-12x12_Grp995370of1000000 33 27

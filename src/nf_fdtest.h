@@ -55,9 +55,20 @@ static double nfFdNow()
   return ts.tv_sec + 1e-9*ts.tv_nsec;
 }
 
-// The counts and times (NF_FDSTATS=1 or NF_FDVERIFY=1); called when the search has finished.
+static void nfFdReadEnv()
+{
+  const char *v = getenv("NF_NOFDTEST");  nfFdOff = (v && *v=='1');
+  v = getenv("NF_FDVERIFY");  nfFdVerify = (v && *v=='1');
+  v = getenv("NF_VERIFY");    if(v && *v=='1') nfFdVerify = true;
+  v = getenv("NF_FDBOUND");   if(v && atoll(v) >= 2 && atoll(v) <= 100000000LL) nfFdBound = atoll(v);
+  v = getenv("NF_FDSTATS");   nfFdStats = (v && *v=='1') || nfFdVerify;
+}
+
+// The counts and times (NF_FDSTATS=1 or NF_FDVERIFY=1); called when the search has finished, also when no polynomial
+// reached the stage (calls=0), so that a test can require the counts of every work unit.
 static void nfFdReport()
 {
+  if(!nfFdReady) nfFdReadEnv();
   if(!nfFdStats) return;
   fprintf(stderr, "NF_FDTEST calls=%" PRId64 " rejected=%" PRId64 " pretest=%.3f s discf=%.3f s bound=%" PRId64 "%s\n",
           nfFdCalls, nfFdRejected, nfFdTimePre, nfFdTimeDiscf, nfFdBound, nfFdOff ? " (off)" : "");
@@ -67,11 +78,7 @@ static void nfFdSetup()
 {
   if(nfFdReady) return;
   nfFdReady = true;
-  const char *v = getenv("NF_NOFDTEST");  nfFdOff = (v && *v=='1');
-  v = getenv("NF_FDVERIFY");  nfFdVerify = (v && *v=='1');
-  v = getenv("NF_VERIFY");    if(v && *v=='1') nfFdVerify = true;
-  v = getenv("NF_FDBOUND");   if(v && atoll(v) >= 2 && atoll(v) <= 100000000LL) nfFdBound = atoll(v);
-  v = getenv("NF_FDSTATS");   nfFdStats = (v && *v=='1') || nfFdVerify;
+  nfFdReadEnv();
   if(nfFdOff)
     fprintf(stderr, "Field-discriminant pre-test: off (NF_NOFDTEST=1).\n");
   else
