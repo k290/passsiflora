@@ -15,6 +15,7 @@
 //   NF_NOFDTEST=1   no pre-test: every polynomial goes to discf, as in upstream's code
 //   NF_FDVERIFY=1   (or NF_VERIFY=1) also run discf on every rejected polynomial; one that passes stops the task (exit 7)
 //   NF_FDBOUND=n    the bound B of the trial primes (default NF_FD_BOUND), for measurements
+//   NF_FDDUMP=file  append every polynomial that reaches the stage to file, for measurements (pdfilter_Test/test_fdtest.cpp)
 //   NF_FDSTATS=1    when the search has finished, print  NF_FDTEST calls=.. rejected=.. pretest=..s discf=..s bound=..
 //                   (also with NF_FDVERIFY=1).  TgtMartinet() calls nfFdReport, not atexit: on Windows boinc_finish ends
 //                   the process without running atexit handlers.  The counts are those of this run of the program.
@@ -41,12 +42,19 @@
 // 10.6, 24.6 and 30.3 s without it (B = 1000: 3.0, 10.1, 13.2 s); trial division is cheap next to the factorizations.
 #define NF_FD_BOUND 100000
 
+// Q: step 3 tries q only when q < 2^NF_FD_QBITS, so that its primality proof is cheap (whitepaper, "The cap on q").
+#define NF_FD_QBITS 64
+
 static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false, nfFdStats = false;
 static int64_t nfFdBound = NF_FD_BOUND;
+static int nfFdQBits = NF_FD_QBITS;
 static std::vector<ulong> nfFdPrimes;            // the primes below nfFdBound
 static int64_t nfFdCalls = 0, nfFdRejected = 0;
+static int64_t nfFdTries = 0, nfFdDedCalls = 0, nfFdStep3 = 0;   // trial divisions, Dedekind tests, step-3 attempts (cost model)
+static int64_t nfFdQBig = 0, nfFdQMaxBits = 0;                    // step 3: cofactor bases q >= 2^64, and the largest q's bits
 static double nfFdTimePre = 0, nfFdTimeDiscf = 0;
 static char nfFdLastPrime[64];                   // the prime of the last rejection (NF_FDVERIFY's message)
+static FILE *nfFdDump = NULL;                    // NF_FDDUMP: every polynomial that reaches the stage, for measurements
 
 static double nfFdNow()
 {
@@ -62,6 +70,20 @@ static void nfFdReadEnv()
   v = getenv("NF_VERIFY");    if(v && *v=='1') nfFdVerify = true;
   v = getenv("NF_FDBOUND");   if(v && atoll(v) >= 2 && atoll(v) <= 100000000LL) nfFdBound = atoll(v);
   v = getenv("NF_FDSTATS");   nfFdStats = (v && *v=='1') || nfFdVerify;
+}
+
+// The primes below B, by a sieve of Eratosthenes in int64_t (a long has 32 bits on Windows and 32-bit ARM, and p*p would
+// overflow there for p > 46340).  B <= 10^8: the sieve takes at most 10^8 bytes, and p*p <= 10^16 < 2^63.
+static void nfFdInitPrimes(int64_t B)
+{
+  nfFdBound = B;
+  nfFdPrimes.clear();
+  std::vector<char> comp((size_t)B, 0);
+  for(int64_t p = 2; p < B; p++) {
+    if(comp[(size_t)p]) continue;
+    nfFdPrimes.push_back((ulong)p);
+    for(int64_t m = p*p; m < B; m += p) comp[(size_t)m] = 1;
+    }
 }
 
 // The counts and times (NF_FDSTATS=1 or NF_FDVERIFY=1); called when the search has finished, also when no polynomial
@@ -84,14 +106,18 @@ static void nfFdSetup()
   else
     fprintf(stderr, "Field-discriminant pre-test: Dedekind's criterion at the primes below %" PRId64 "%s.\n", nfFdBound,
             nfFdVerify ? "; every rejection checked with discf (NF_FDVERIFY)" : "");
-  // Sieve of Eratosthenes below nfFdBound, in int64_t: a long has 32 bits on 32-bit ARM, and p*p would overflow there for
-  // p > 46340.
-  std::vector<char> comp((size_t)nfFdBound, 0);
-  for(int64_t p = 2; p < nfFdBound; p++) {
-    if(comp[(size_t)p]) continue;
-    nfFdPrimes.push_back((ulong)p);
-    for(int64_t m = p*p; m < nfFdBound; m += p) comp[(size_t)m] = 1;
-    }
+  nfFdInitPrimes(nfFdBound);
+  const char *d = getenv("NF_FDDUMP");
+  if(d && *d)  nfFdDump = fopen(d, "a");
+}
+
+// NF_FDDUMP: one line per polynomial that reaches the stage, "S;f" in PARI's syntax (pdfilter_Test/test_fdtest.cpp reads it).
+static void nfFdWriteDump(GEN f, GEN Sg)
+{
+  char *ss = GENtostr(Sg), *fs = GENtostr(f);
+  fprintf(nfFdDump, "%s;%s\n", ss, fs);
+  fflush(nfFdDump);
+  free(ss);  free(fs);
 }
 
 // Dedekind's criterion at the prime p (Section 4, and dedekind_ok in Appendix A): factor f mod p as the product of the
@@ -150,16 +176,22 @@ static int nfFdPretest(GEN f, GEN Sg, int numPrimes)
     ulong p = nfFdPrimes[i];
     bool inS = false;
     for(int k = 0; k < ns; k++)  if(s[k] == p) inS = true;
-    if(inS || umodiu(N, p) != 0) continue;
+    if(inS) continue;
+    nfFdTries++;
+    if(umodiu(N, p) != 0) continue;
     GEN P = utoipos(p);
+    nfFdDedCalls++;
     if(nfDedekindOk(f, P)) { nfFdNote(P);  avma = av;  return 1; }
     Z_lvalrem(N, p, &N);
     }
-  // Step 3: what is left a power of a prime q (q is proved prime; below 2^64 the proof is cheap, larger q are left).
+  // Step 3: what is left a power of a prime q (q is proved prime; below 2^nfFdQBits the proof is cheap, larger q are left).
   if(!is_pm1(N)) {
     GEN q = N;
     if(!Z_isanypower(N, &q))  q = N;
-    if(expi(q) < 64 && isprime(q) && nfDedekindOk(f, q)) { nfFdNote(q);  avma = av;  return 1; }
+    nfFdStep3++;
+    if(expi(q) >= 64)  nfFdQBig++;
+    if(expi(q) + 1 > nfFdQMaxBits)  nfFdQMaxBits = expi(q) + 1;
+    if(expi(q) < nfFdQBits && isprime(q) && (nfFdDedCalls++, nfDedekindOk(f, q))) { nfFdNote(q);  avma = av;  return 1; }
     }
   avma = av;                                  // Step 4: undecided
   return 0;
@@ -179,6 +211,7 @@ static int nfFieldDiscPasses(GEN f_L, GEN Sg, int numPrimes)
 {
   nfFdSetup();
   nfFdCalls++;
+  if(nfFdDump)  nfFdWriteDump(f_L, Sg);
   pari_sp av = avma;
   if(!nfFdOff) {
     double t0 = nfFdNow();
