@@ -28,14 +28,14 @@ rm -f *.o *.mod GetDecics_*
 gfortran -O3 -ffp-contract=off -cpp -c pdfilter.f90 -o pdfilter.o
 # upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
 g++ -O3 -fwrapv -ffp-contract=off -w $INC -DAPP_VERSION_CPU_STD -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
-for f in TgtMartinet GetDecics; do
+for f in TgtMartinet GetDecics nf_fdtest; do
   g++ -O3 -ffp-contract=off -w $INC -DAPP_VERSION_CPU_STD -c -o $f.o $f.cpp
 done
 g++ -O2 -std=c++11 -w $INC -c nf_gpu_stub.cpp
 # CPU: fully static (the pthread symbols are forced in: static libgfortran otherwise crashes at exit with glibc 2.35)
 U=""
 for s in pthread_once pthread_getspecific pthread_setspecific pthread_create pthread_join pthread_equal pthread_self pthread_detach pthread_cancel pthread_mutex_lock pthread_mutex_trylock pthread_mutex_unlock pthread_mutex_init pthread_mutex_destroy pthread_cond_init pthread_cond_broadcast pthread_cond_signal pthread_cond_wait pthread_cond_destroy pthread_mutexattr_init pthread_mutexattr_settype pthread_mutexattr_destroy pthread_key_create pthread_key_delete; do U="$U -Wl,-u,$s"; done
-g++ -O3 -static $U -o GetDecics_cpu GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter.o \
+g++ -O3 -static $U -o GetDecics_cpu GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter.o \
   $BB/libboinc_api.a $BB/libboinc.a -L$P/$OBJ -l:libpari.a -l:libgfortran.a -l:libgmp.a -lm -lpthread
 strip GetDecics_cpu
 ls -la GetDecics_cpu

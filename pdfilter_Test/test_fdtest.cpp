@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Alperen Yavuz
-// test_fdtest.cpp -- the field-discriminant pre-test of src/nf_fdtest.h (included, not copied) on the polynomials that reach
-// the stage in real work units, as the application dumps them with NF_FDDUMP (lines "S;f").  docs/whitepaper.tex, Section
-// "The field-discriminant pre-test".  Built by build-linux.sh or build-windows.sh (TEST=test_fdtest.cpp, PARI= the PARI tree
-// the application links); fdtest_checks.sh makes the dumps and runs everything.
+// test_fdtest.cpp -- the field-discriminant pre-test of src/nf_fdtest.cpp (linked, not copied, through its interface
+// src/nf_fdtest.h) on the polynomials that reach the stage in real work units, as the application dumps them with NF_FDDUMP
+// (lines "S;f").  docs/whitepaper.tex, Section "The field-discriminant pre-test".  Built by build-linux.sh or
+// build-windows.sh (TEST=test_fdtest.cpp, PARI= the PARI tree the application links), which compile src/nf_fdtest.cpp on its
+// own, as the application does; fdtest_checks.sh makes the dumps and runs everything.
 //
 //   test_fdtest verify B1,B2,... file...   upstream's verdict (discf, the stage's own code) for every polynomial, then the
 //                                          pre-test at every B and at Q = 2^32 and 2^64.  Exit status 1 on any rejection of a

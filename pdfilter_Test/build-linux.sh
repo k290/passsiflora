@@ -32,11 +32,18 @@ fi
 TEST=${TEST:-test_pdfilter.cpp}      # the test source; TEST=test_pdfilter_linux.cpp builds Eric's file with the small patch (Linux only)
 PROG=$(basename "${TEST%.cpp}")
 $CXX -O3 -w $INC -c -o "$OUT/$PROG.o" "$TEST" || exit 1
+# A test that includes the field-discriminant pre-test's interface (test_fdtest.cpp) is linked with ../src/nf_fdtest.cpp,
+# compiled on its own as the application compiles it.
+FDOBJ=
+if grep -q 'nf_fdtest\.h' "$TEST"; then
+  $CXX -O3 -w $INC -c -o "$OUT/nf_fdtest.o" ../src/nf_fdtest.cpp || exit 1
+  FDOBJ="$OUT/nf_fdtest.o"
+fi
 EXTRAOBJ=
 for x in $EXTRA_CXX; do
   o="$OUT/extra_$(basename "${x%.cpp}").o"
   $CXX -O3 -w $EXTRA_CXXFLAGS -c -o "$o" "$x" || exit 1
   EXTRAOBJ="$EXTRAOBJ $o"
 done
-$CXX -O3 $LINK -o "$OUT/$PROG$EXE" "$OUT/$PROG.o" "$OUT/pdfilter_v3.o" "$OUT/pdfilter_base.o" $REFOBJ $EXTRAOBJ $LIBS $LIBS_EXTRA || exit 1
+$CXX -O3 $LINK -o "$OUT/$PROG$EXE" "$OUT/$PROG.o" "$OUT/pdfilter_v3.o" "$OUT/pdfilter_base.o" $FDOBJ $REFOBJ $EXTRAOBJ $LIBS $LIBS_EXTRA || exit 1
 echo "built $OUT/$PROG$EXE"

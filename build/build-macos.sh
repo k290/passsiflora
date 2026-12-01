@@ -32,14 +32,14 @@ else
 fi
 # upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
 clang++ -O3 -fwrapv -ffp-contract=off -std=c++11 -w $MIN $INC -DAPP_VERSION_CPU_STD -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
-for f in TgtMartinet GetDecics; do
+for f in TgtMartinet GetDecics nf_fdtest; do
   clang++ -O3 -ffp-contract=off -std=c++11 -w $MIN $INC -DAPP_VERSION_CPU_STD -c -o $f.o $f.cpp
 done
 clang++ -O2 -std=c++11 -w $MIN $INC -c nf_gpu_stub.cpp
 GF=$(gfortran -print-file-name=libgfortran.a)
 QM=$(gfortran -print-file-name=libquadmath.a)
 GCC=$(gfortran -print-libgcc-file-name)
-clang++ -O3 $MIN -o GetDecics_cpu GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o $PDF \
+clang++ -O3 $MIN -o GetDecics_cpu GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_stub.o $PDF \
   $BOINC/lib/libboinc_api.a $BOINC/lib/libboinc.a $P/$OBJ/libpari.a $HB/lib/libgmp.a \
   "$GF" "$QM" "$GCC" -lm -lc++
 strip GetDecics_cpu

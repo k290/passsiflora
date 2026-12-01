@@ -34,7 +34,7 @@ x86_64-w64-mingw32-gfortran -O3 -march=x86-64 -mavx2 -mno-popcnt -cpp -DPDF_MOD=
 x86_64-w64-mingw32-gfortran -O3 -march=x86-64 -mtune=generic -cpp -DPDF_MOD=pdfilter_base "-DPDF_INIT_NAME='pdf_init_base'" "-DPDF_FILTER_NAME='pdf_filter_base'" -c pdfilter.f90 -o pdfilter_base.o
 # upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
 x86_64-w64-mingw32-g++ -O3 -fwrapv -w -DMINGW -DAPP_VERSION_CPU_STD $INC -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
-for f in TgtMartinet GetDecics; do
+for f in TgtMartinet GetDecics nf_fdtest; do
   x86_64-w64-mingw32-g++ -O3 -w -DMINGW -DAPP_VERSION_CPU_STD $INC -c -o $f.o $f.cpp
 done
 for f in nf_gpu_stub nf_gpu_common nf_gpu_opencl nf_gpu_cuda; do
@@ -44,11 +44,11 @@ x86_64-w64-mingw32-g++ -O2 -w -DMINGW $INC -c -o boinc_opencl.o $B/api/boinc_ope
 LIBS="-L$B/lib -L$B/api -L$WP/Omingw-x86_64 -L$G/lib -L. -lboinc_api -lboinc -l:libpari.a -l:libgmp.a -l:libgfortran.a -l:libquadmath.a"
 SYS="-lpsapi -luserenv -lws2_32 -lwinmm -lshlwapi -lole32 -lwbemuuid -loleaut32 -lpthread"
 x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetDecics_gpu.exe \
-  GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_opencl.o boinc_opencl.o pdfilter_v3.o pdfilter_base.o $LIBS -lOpenCL $SYS
+  GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_opencl.o boinc_opencl.o pdfilter_v3.o pdfilter_base.o $LIBS -lOpenCL $SYS
 x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetDecics_cuda.exe \
-  GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_cuda.o pdfilter_v3.o pdfilter_base.o $LIBS $SYS
+  GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_cuda.o pdfilter_v3.o pdfilter_base.o $LIBS $SYS
 x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetDecics_cpu.exe \
-  GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o $LIBS $SYS
+  GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o $LIBS $SYS
 $STRIP $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 ls -la $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 echo WINGPU_OK

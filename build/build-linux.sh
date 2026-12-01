@@ -10,10 +10,10 @@ gfortran -O3 -march=x86-64 -mavx2 -mno-popcnt -cpp -DPDF_MOD=pdfilter_v3 "-DPDF_
 gfortran -O3 -march=x86-64 -mtune=generic -cpp -DPDF_MOD=pdfilter_base "-DPDF_INIT_NAME='pdf_init_base'" "-DPDF_FILTER_NAME='pdf_filter_base'" -c pdfilter.f90 -o pdfilter_base.o
 # upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
 g++ -O3 -fwrapv -w $INC -DAPP_VERSION_CPU_STD -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
-for f in TgtMartinet GetDecics; do
+for f in TgtMartinet GetDecics nf_fdtest; do
   g++ -O3 -w $INC -DAPP_VERSION_CPU_STD -c -o $f.o $f.cpp
 done
 g++ -O2 -w $INC -c nf_gpu_stub.cpp
-g++ -O3 -static -static-libgcc -static-libstdc++ -o GetDecics_fast GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o $BL/libboinc_api.a $BL/libboinc.a -L$P/Olinux-x86_64 -l:libpari.a -l:libgfortran.a -lquadmath -lm -l:libgmp.a -lpthread
+g++ -O3 -static -static-libgcc -static-libstdc++ -o GetDecics_fast GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o $BL/libboinc_api.a $BL/libboinc.a -L$P/Olinux-x86_64 -l:libpari.a -l:libgfortran.a -lquadmath -lm -l:libgmp.a -lpthread
 ls -la GetDecics_fast
 echo BUILD_OK

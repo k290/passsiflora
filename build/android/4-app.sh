@@ -23,14 +23,14 @@ INC="-I. -I$BOINC/include/boinc -I$P/src/headers -I$P/Olinux-aarch64 -I$G/includ
 $GT/aarch64-linux-android-gfortran -O3 -ffp-contract=off -cpp -c pdfilter.f90 -o pdfilter.o
 # upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
 $CXX -O3 -fwrapv -ffp-contract=off -std=c++11 -w $INC -DAPP_VERSION_CPU_STD -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
-for f in TgtMartinet GetDecics; do
+for f in TgtMartinet GetDecics nf_fdtest; do
   $CXX -O3 -ffp-contract=off -std=c++11 -w $INC -DAPP_VERSION_CPU_STD -c -o $f.o $f.cpp
 done
 $CXX -O2 -std=c++11 -w $INC -c nf_gpu_stub.cpp
 $CC -O2 -fno-emulated-tls -c "$HERE/android_tls_pad.c" -o tlspad.o
 GF=$($GT/aarch64-linux-android-gfortran -print-file-name=libgfortran.a)
 GC=$($GT/aarch64-linux-android-gfortran -print-libgcc-file-name)
-$CXX -O3 -static-libstdc++ -o GetDecics_cpu GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter.o tlspad.o \
+$CXX -O3 -static-libstdc++ -o GetDecics_cpu GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter.o tlspad.o \
   "$BOINC/lib/libboinc_api.a" "$BOINC/lib/libboinc.a" "$P/Olinux-aarch64/libpari.a" "$G/lib/libgmp.a" "$GF" "$GC" -lm -ldl
 $TC/llvm-strip GetDecics_cpu
 ls -la GetDecics_cpu

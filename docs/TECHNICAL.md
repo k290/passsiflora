@@ -113,7 +113,7 @@ CPU sleeps: the CUDA program asks the driver to block (`CU_CTX_SCHED_BLOCKING_SY
 OpenCL program polls the kernel's event every millisecond (NVIDIA's OpenCL would otherwise spin
 a core), so a task uses 0.3 to 0.6 of a core on a GTX 1650 instead of a whole one.
 
-## 4. A pre-test in front of the field discriminant (`src/nf_fdtest.h`)
+## 4. A pre-test in front of the field discriminant (`src/nf_fdtest.cpp`)
 
 Every polynomial that passes the discriminant test and is irreducible then goes to PARI's `discf`, and it is a result
 only if its field discriminant d_K has no prime factor outside S. In a GPU task `discf` was most of the CPU time, and
@@ -132,7 +132,9 @@ upstream's code. Both callers use it: upstream's `testPolys` (CPU path) and `nfF
 `nfFieldDiscPasses`. Every task's `stderr.txt` has one status line (`Field-discriminant pre-test: Dedekind's criterion at
 the primes below 100000.`), as the filter has one for its build; with `NF_FDSTATS=1` a line `NF_FDTEST calls=… rejected=…
 pretest=… s discf=… s` at the end gives the counts and the times. All arithmetic is PARI's (`ZX_disc`, `FpX_factor`, `FpX_gcd`, `isprime`), which the program already
-trusts for `discf` itself.
+trusts for `discf` itself. Like the filter it is a file of its own, compiled with the flags of `TgtMartinet.cpp` and linked with it;
+`TgtMartinet.cpp` includes only its interface `nf_fdtest.h`, which has no `long` in it (on 64-bit Windows a `long` has 32 bits in
+`TgtMartinet.cpp`, which undefines PARI's `long`, and 64 in `nf_fdtest.cpp`).
 
 ## GPU back ends
 

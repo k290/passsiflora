@@ -60,7 +60,7 @@ primes that only the floating-point filter had needed.
 loop skips the part of its range where the a4 conditions provably fail. *Why:* speed; both are exact (TECHNICAL.md, section 2).
 
 **An exact pre-test in front of the field discriminant** (after v0.6.2). Upstream computes PARI's `discf` for every irreducible
-polynomial that passes the discriminant test; 99.9 % of them then fail. `src/nf_fdtest.h` first tries Dedekind's criterion at the primes
+polynomial that passes the discriminant test; 99.9 % of them then fail. `src/nf_fdtest.cpp` first tries Dedekind's criterion at the primes
 below 10^5 that divide the polynomial's discriminant (and at q when the rest is a prime power q^k): where it holds, the prime divides the
 field discriminant and the polynomial fails, without `discf`. *Why:* in a GPU task `discf` was most of the CPU time. On three test units
 the stage now takes 1.4, 6.3 and 10.3 s instead of 10.6, 24.6 and 30.3 s, and a CUDA task on a GTX 1650 19.1 instead of 28.8 s and

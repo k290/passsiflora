@@ -27,20 +27,20 @@ gfortran -O3 -march=x86-64 -mavx2 -mno-popcnt -cpp -DPDF_MOD=pdfilter_v3 "-DPDF_
 gfortran -O3 -march=x86-64 -mtune=generic -cpp -DPDF_MOD=pdfilter_base "-DPDF_INIT_NAME='pdf_init_base'" "-DPDF_FILTER_NAME='pdf_filter_base'" -c pdfilter.f90 -o pdfilter_base.o
 # upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
 g++ -O3 -fwrapv -w $INC -DAPP_VERSION_CPU_STD -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
-for f in TgtMartinet GetDecics; do g++ -O3 -w $INC -DAPP_VERSION_CPU_STD -c -o $f.o $f.cpp; done
+for f in TgtMartinet GetDecics nf_fdtest; do g++ -O3 -w $INC -DAPP_VERSION_CPU_STD -c -o $f.o $f.cpp; done
 g++ -O2 -w $INC -c nf_gpu_stub.cpp
 g++ -O2 -std=c++11 -w $INC -c nf_gpu_common.cpp
 g++ -O2 -std=c++11 -w $INC -c nf_gpu_opencl.cpp
 g++ -O2 -std=c++11 -w $INC -c nf_gpu_cuda.cpp
 # CPU: fully static
-g++ -O3 -static -Wl,-u,pthread_once -Wl,-u,pthread_getspecific -Wl,-u,pthread_setspecific -Wl,-u,pthread_create -Wl,-u,pthread_join -Wl,-u,pthread_equal -Wl,-u,pthread_self -Wl,-u,pthread_detach -Wl,-u,pthread_cancel -Wl,-u,pthread_mutex_lock -Wl,-u,pthread_mutex_trylock -Wl,-u,pthread_mutex_unlock -Wl,-u,pthread_mutex_init -Wl,-u,pthread_mutex_destroy -Wl,-u,pthread_cond_init -Wl,-u,pthread_cond_broadcast -Wl,-u,pthread_cond_signal -Wl,-u,pthread_cond_wait -Wl,-u,pthread_cond_destroy -Wl,-u,pthread_mutexattr_init -Wl,-u,pthread_mutexattr_settype -Wl,-u,pthread_mutexattr_destroy -Wl,-u,pthread_key_create -Wl,-u,pthread_key_delete -o GetDecics_cpu GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o \
+g++ -O3 -static -Wl,-u,pthread_once -Wl,-u,pthread_getspecific -Wl,-u,pthread_setspecific -Wl,-u,pthread_create -Wl,-u,pthread_join -Wl,-u,pthread_equal -Wl,-u,pthread_self -Wl,-u,pthread_detach -Wl,-u,pthread_cancel -Wl,-u,pthread_mutex_lock -Wl,-u,pthread_mutex_trylock -Wl,-u,pthread_mutex_unlock -Wl,-u,pthread_mutex_init -Wl,-u,pthread_mutex_destroy -Wl,-u,pthread_cond_init -Wl,-u,pthread_cond_broadcast -Wl,-u,pthread_cond_signal -Wl,-u,pthread_cond_wait -Wl,-u,pthread_cond_destroy -Wl,-u,pthread_mutexattr_init -Wl,-u,pthread_mutexattr_settype -Wl,-u,pthread_mutexattr_destroy -Wl,-u,pthread_key_create -Wl,-u,pthread_key_delete -o GetDecics_cpu GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o \
   $BL/libboinc_api.a $BL/libboinc.a -L$P/Olinux-x86_64 -l:libpari.a -l:libgfortran.a -l:libquadmath.a -l:libgmp.a -lm -lpthread
 # GPU: OpenCL is loaded from the system, everything else static
-g++ -O3 -o GetDecics_gpu GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_opencl.o pdfilter_v3.o pdfilter_base.o \
+g++ -O3 -o GetDecics_gpu GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_opencl.o pdfilter_v3.o pdfilter_base.o \
   $BL/libboinc_opencl.a $BL/libboinc_api.a $BL/libboinc.a -L$P/Olinux-x86_64 -l:libpari.a \
   -static-libgcc -static-libstdc++ -l:libgfortran.a -l:libquadmath.a -l:libgmp.a -lOpenCL -lm -lpthread
 # GPU (CUDA): the driver library is loaded at run time, nothing CUDA is linked
-g++ -O3 -o GetDecics_cuda GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_cuda.o pdfilter_v3.o pdfilter_base.o   $BL/libboinc_api.a $BL/libboinc.a -L$P/Olinux-x86_64 -l:libpari.a   -static-libgcc -static-libstdc++ -l:libgfortran.a -l:libquadmath.a -l:libgmp.a -ldl -lm -lpthread
+g++ -O3 -o GetDecics_cuda GetDecics.o TgtMartinet.o nf_fdtest.o polDiscTest_cpu.o nf_gpu_common.o nf_gpu_cuda.o pdfilter_v3.o pdfilter_base.o   $BL/libboinc_api.a $BL/libboinc.a -L$P/Olinux-x86_64 -l:libpari.a   -static-libgcc -static-libstdc++ -l:libgfortran.a -l:libquadmath.a -l:libgmp.a -ldl -lm -lpthread
 cp GetDecics_cpu GetDecics_cpu.unstripped
 strip GetDecics_cpu GetDecics_gpu GetDecics_cuda
 ls -la GetDecics_cpu GetDecics_gpu GetDecics_cuda

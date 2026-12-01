@@ -1,5 +1,5 @@
 #!/bin/bash
-# The field-discriminant pre-test (src/nf_fdtest.h) on the polynomials that reach the stage in upstream's 31 test work units
+# The field-discriminant pre-test (src/nf_fdtest.cpp) on the polynomials that reach the stage in upstream's 31 test work units
 # (docs/whitepaper.tex, Section "The field-discriminant pre-test").  Linux, or Windows in an MSYS2 MINGW64 shell.
 #   APP=<GetDecics_cpu> DATA=<upstream Test/dataFiles> bash fdtest_checks.sh
 #   Windows: also PARI=<the PARI tree the application links, compiled for MinGW-w64> (build/build-pari-mingw.sh's WP)

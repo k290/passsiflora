@@ -720,7 +720,7 @@ After the discriminant test, GetDecics finishes every polynomial $f$ that passed
 discriminant} $d_K$ of $K=\Q[x]/(f)$ (PARI's \code{discf}), and a check that $d_K$ has no prime factor outside $S$; $f$ is a result exactly when it is irreducible
 and passes that check.  In a Passiflora GPU task \code{discf} took $84$ to $89\%$ of the CPU time on the profiled work units, and $99.9\%$ of the polynomials that reach
 it fail.  This section proves an exact test in front of \code{discf} that decides most of those failures with arithmetic modulo a few primes (Dedekind's criterion at
-primes dividing $\disc f$), and describes its implementation (\code{src/nf\_fdtest.h}).  It is self-contained; \code{docs/fielddisc\_pretest.tex} is the original
+primes dividing $\disc f$), and describes its implementation (\code{src/nf\_fdtest.cpp}).  It is self-contained; \code{docs/fielddisc\_pretest.tex} is the original
 proposal, with the measurements in GP.
 
 \paragraph{Setting.}  $f\in\Z[x]$ is monic and irreducible of degree $n$ ($n=10$ here), $\alpha$ a root, $K=\Q(\alpha)$, $\OK$ its ring of integers,
@@ -804,7 +804,7 @@ $p\nmid\ind(f)$, and Proposition~\ref{prop:fdrule} applies.  Nothing before the 
 \code{fdCount} nor been written, and every other polynomial goes through \code{discf} and the same test as before.
 \end{proof}
 
-\paragraph{Implementation} (\code{src/nf\_fdtest.h}).  \code{nfFieldDiscPasses} is upstream's code (\code{discf}, the division by the primes of $S$, the test for
+\paragraph{Implementation} (\code{src/nf\_fdtest.cpp}, compiled on its own like the filter, with the interface \code{nf\_fdtest.h}).  \code{nfFieldDiscPasses} is upstream's code (\code{discf}, the division by the primes of $S$, the test for
 $\pm1$) with \code{nfFdPretest} in front; both callers use it, upstream's \code{testPolys} on the CPU path and \code{nfFinishPolys} on the GPU path.  The arithmetic
 is PARI's, as for \code{discf} itself: \code{ZX\_disc} for $D$, \code{FpX\_factor} for the factorization (its factors, monic with coefficients in $[0,p)$, are the
 lifts), \code{ZX\_mul} and \code{ZX\_sub} over $\Z$, \code{FpX\_gcd}, and \code{isprime} for $q$, which below $2^{64}$ is a proof (BPSW).  A $GH-f$ with a coefficient
@@ -844,7 +844,9 @@ writes $f$ to the dump file when \code{NF\_FDDUMP} asks for it, runs \code{nfFdP
 runs upstream's three lines (\code{nfFdStock}: \code{discf}, the division by the primes of $S$, the test for $\pm1$).  \code{nfFdPretest} is
 Definition~\ref{def:fdtest} with step~(2) over the list \code{nfFdPrimes} and step~(3) when $q<2^{Q}$ (\code{nfFdQBits}, $Q=64$); \code{nfDedekindOk(f,p)} is
 \code{dedekind\_ok}: \code{FpX\_factor}, the products $G$ and $H$ of the factors over $\Z$, $F=(GH-f)/p$, and the degree of $\gcd(\bar F,\bar G,\bar H)$.
-The polynomial is \code{mkpoln(11, gen\_1, ...)} of the enumeration's \code{int64} coefficients: monic of degree $10$, irreducible when the call is made.
+The polynomial is \code{mkpoln(11, gen\_1, ...)} of the enumeration's \code{int64} coefficients: monic of degree $10$, irreducible when the call is made.  The
+code is a file of its own, \code{nf\_fdtest.cpp}, compiled with the flags of \code{TgtMartinet.cpp} and linked with it as the filter is; \code{TgtMartinet.cpp}
+includes only its interface \code{nf\_fdtest.h}, two functions for the application and the measurement interface of \code{test\_fdtest}.
 
 \begin{description}
 \item[(F1) Soundness.] For every $B\ge2$ and every $Q\ge0$: if \code{nfFdPretest} returns $1$, then $f$ fails the field-discriminant test.
@@ -900,7 +902,7 @@ representatives in $[0,p)$, and $G$, $H$ and the degree of the gcd do not depend
 \end{proof}
 
 \noindent This is what makes the release workflow's check meaningful: every build must reject exactly the polynomials of \code{build/fdtest-expected.txt}, and on
-Windows, where the pre-test compiled but did nothing (below), that check fails.
+Windows, where an earlier version of the pre-test compiled but did nothing (below), that check fails.
 
 \paragraph{Safety} \stproved.  Every constant of the code, with the reason it suffices:
 \begin{itemize}
@@ -912,10 +914,14 @@ Windows, where the pre-test compiled but did nothing (below), that check fails.
   $M(f)\le\|f\|_2$ \stquoted{}); the lifts have coefficients below $p<2^{64}$, so every coefficient of $G$, $H$, $GH$ and $F$ is below $(2p)^{10}<2^{650}$.  The
   objects are polynomials of degree at most $10$ with such coefficients and \code{FpX\_factor}'s matrices of size $10\times10$ over $\Fp$: a few kilobytes of a
   stack of $300$\,MB.  Every function restores \code{avma} on every path, and the callers restore it after every polynomial.
-\item \emph{The word size on Windows.}  PARI defines \code{long} as \code{long long} on 64-bit Windows, and GetDecics' \code{TgtMartinet.h} undefines it after
-  including \code{pari.h}, so in the file that includes the pre-test a \code{long} has $32$ bits there.  PARI's word-size macros (\code{signe}, \code{lg},
-  \code{varn}, \code{degpol}, and the masks built from \code{1UL}) are therefore not used, only library functions and the inline functions of \code{pari.h},
-  which are compiled with PARI's definition (by inspection of the source; an earlier version used \code{signe} and rejected nothing on Windows).
+\item \emph{The word size on Windows.}  PARI defines \code{long} as \code{long long} on 64-bit Windows, and GetDecics' \code{TgtMartinet.h} undefines it again
+  after including \code{pari.h}, so a \code{long} has $32$ bits in \code{TgtMartinet.cpp} there.  The pre-test is compiled in its own file, which includes
+  \code{pari.h} and nothing of GetDecics, so a \code{long} in it is PARI's on every platform.  Its interface, which \code{TgtMartinet.cpp} includes, has no
+  \code{long} in it, only \code{GEN}, \code{int}, \code{int64\_t}, \code{double} and \code{char}, which are the same in both files; and its functions have C++
+  names, which carry the parameter types, so a declaration that differed from the definition would fail to link rather than run.  The first version was a
+  header compiled inside \code{TgtMartinet.cpp}: there PARI's \code{signe} read $64$-bit words with a $32$-bit \code{long}, came out $0$ for every large
+  integer, and the pre-test rejected nothing on Windows.  The code still uses only PARI's library functions and the inline functions of \code{pari.h}, not its
+  word-size macros (by inspection of the source).
 \item \emph{Paths that stop a task}: \code{nfDedekindOk}'s check cannot fire (Lemma~\ref{lem:fdgcd}), nor can \code{NF\_FDVERIFY}'s (Proposition~\ref{prop:fdsound}).
 \end{itemize}
 
@@ -960,7 +966,7 @@ do much better.
 
 \paragraph{The measurements} \stnum.  The Windows CPU program built from this tree, with \code{NF\_FDDUMP}, wrote the $122{,}092$ polynomials that reach the stage
 in the $31$ test work units ($68{,}666$ from the eleven \code{sf7\_DS-12x12} units, $53{,}177$ from the seven \code{sf5\_DS-16x12} units, $249$ from seven others; six
-units send none), and its outputs equal the truth files.  \code{pdfilter\_Test/test\_fdtest.cpp} runs the pre-test of \code{src/nf\_fdtest.h} on them, built in
+units send none), and its outputs equal the truth files.  \code{pdfilter\_Test/test\_fdtest.cpp} runs the pre-test of \code{src/nf\_fdtest.cpp} on them (compiled on its own and linked, as in the application), built in
 MSYS2 with the application's PARI~2.8, on one core of the i5-12500H (\code{start /affinity}); every $\delta_f$ is the faster of two runs of upstream's lines,
 every pass of the pre-test the fastest of three, the passes interleaved, $Q=64$ (\code{fdtest\_checks.sh} does all of it).  First the checks of the program: at
 $B=100$, $10^3$, $10^4$, $3\cdot10^4$, $10^5$, $3\cdot10^5$, $10^6$ and $10^7$, each with $Q=32$ and $Q=64$, the pre-test rejected no polynomial that passes ($83$ pass), the rejected sets were
