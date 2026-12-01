@@ -27,16 +27,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <stdint.h>
+#include <inttypes.h>
 #include <vector>
+
+// No word-size macro of PARI (signe, lg, lgefint, varn, degpol, ...) is used here, only library functions and the inline
+// functions of pari.h.  PARI on 64-bit Windows defines "long" as "long long" (parigen.h), and TgtMartinet.h undefines it
+// again after including pari.h, so in this file a long has 32 bits on Windows: PARI's macros, expanded here, would read
+// its 64-bit words with a 32-bit long (signe() of a large integer came out 0, and the pre-test rejected nothing there).
+// The inline functions were compiled inside pari.h, with PARI's definition.
 
 // B = 10^5: on the proposal's three units the stage (pre-test + the discf calls left) took 1.4, 6.3 and 10.3 s against
 // 10.6, 24.6 and 30.3 s without it (B = 1000: 3.0, 10.1, 13.2 s); trial division is cheap next to the factorizations.
 #define NF_FD_BOUND 100000
 
 static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false, nfFdStats = false;
-static long long nfFdBound = NF_FD_BOUND;
+static int64_t nfFdBound = NF_FD_BOUND;
 static std::vector<ulong> nfFdPrimes;            // the primes below nfFdBound
-static long long nfFdCalls = 0, nfFdRejected = 0;
+static int64_t nfFdCalls = 0, nfFdRejected = 0;
 static double nfFdTimePre = 0, nfFdTimeDiscf = 0;
 static char nfFdLastPrime[64];                   // the prime of the last rejection (NF_FDVERIFY's message)
 
@@ -51,7 +59,7 @@ static double nfFdNow()
 static void nfFdReport()
 {
   if(!nfFdStats) return;
-  fprintf(stderr, "NF_FDTEST calls=%lld rejected=%lld pretest=%.3f s discf=%.3f s bound=%lld%s\n",
+  fprintf(stderr, "NF_FDTEST calls=%" PRId64 " rejected=%" PRId64 " pretest=%.3f s discf=%.3f s bound=%" PRId64 "%s\n",
           nfFdCalls, nfFdRejected, nfFdTimePre, nfFdTimeDiscf, nfFdBound, nfFdOff ? " (off)" : "");
 }
 
@@ -67,15 +75,15 @@ static void nfFdSetup()
   if(nfFdOff)
     fprintf(stderr, "Field-discriminant pre-test: off (NF_NOFDTEST=1).\n");
   else
-    fprintf(stderr, "Field-discriminant pre-test: Dedekind's criterion at the primes below %lld%s.\n", nfFdBound,
+    fprintf(stderr, "Field-discriminant pre-test: Dedekind's criterion at the primes below %" PRId64 "%s.\n", nfFdBound,
             nfFdVerify ? "; every rejection checked with discf (NF_FDVERIFY)" : "");
-  // Sieve of Eratosthenes below nfFdBound, in long long: TgtMartinet.h undefines PARI's "long" macro, so in this file a
-  // long has 32 bits on Windows (and on 32-bit ARM), and p*p would overflow for p > 46340.
+  // Sieve of Eratosthenes below nfFdBound, in int64_t: a long has 32 bits on 32-bit ARM, and p*p would overflow there for
+  // p > 46340.
   std::vector<char> comp((size_t)nfFdBound, 0);
-  for(long long p = 2; p < nfFdBound; p++) {
+  for(int64_t p = 2; p < nfFdBound; p++) {
     if(comp[(size_t)p]) continue;
     nfFdPrimes.push_back((ulong)p);
-    for(long long m = p*p; m < nfFdBound; m += p) comp[(size_t)m] = 1;
+    for(int64_t m = p*p; m < nfFdBound; m += p) comp[(size_t)m] = 1;
     }
 }
 
@@ -87,22 +95,22 @@ static int nfDedekindOk(GEN f, GEN p)
 {
   pari_sp av = avma;
   GEN fa = FpX_factor(f, p), P = gel(fa,1), E = gel(fa,2);
-  GEN G = pol_1(varn(f)), H = pol_1(varn(f));
-  for(long i = 1; i < lg(P); i++) {
+  long n = glength(P), v = gvar(f);                   // E is a t_VECSMALL: E[i] is the exponent of P[i]
+  GEN G = pol_1(v), H = pol_1(v);
+  for(long i = 1; i <= n; i++) {
     GEN phi = gel(P,i);
     G = ZX_mul(G, phi);
     for(long k = 1; k < E[i]; k++)  H = ZX_mul(H, phi);
     }
   GEN T = ZX_sub(ZX_mul(G, H), f);
-  for(long i = 2; i < lg(T); i++)
-    if(!dvdii(gel(T,i), p)) {        // G*H == f (mod p) holds by construction: this would be a fault of this code
-      char *fs = GENtostr(f), *ps = GENtostr(p);
-      fprintf(stderr, "NF_FDTEST internal error: G*H != f mod %s for f = %s.  Aborting.\n", ps, fs);
-      exit(7);
-      }
+  if(!gequal0(FpX_red(T, p))) {      // G*H == f (mod p) holds by construction: this would be a fault of this code
+    char *fs = GENtostr(f), *ps = GENtostr(p);
+    fprintf(stderr, "NF_FDTEST internal error: G*H != f mod %s for f = %s.  Aborting.\n", ps, fs);
+    exit(7);
+    }
   GEN F = ZX_Z_divexact(T, p);
   GEN g = FpX_gcd(FpX_gcd(FpX_red(F, p), FpX_red(G, p), p), FpX_red(H, p), p);
-  int ok = (degpol(g) == 0);
+  int ok = (poldegree(g, -1) == 0);
   avma = av;
   return ok;
 }
@@ -122,7 +130,7 @@ static int nfFdPretest(GEN f, GEN Sg, int numPrimes)
   pari_sp av = avma;
   // Step 1: N = |disc f| with every prime of S divided out.
   GEN N = absi(ZX_disc(f));
-  if(!signe(N)) { avma = av; return 0; }     // cannot happen for an irreducible f
+  if(gequal0(N)) { avma = av; return 0; }    // cannot happen for an irreducible f
   ulong s[8];
   int ns = 0;
   for(int k = 1; k <= numPrimes && ns < 8; k++) {
