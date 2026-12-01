@@ -15,7 +15,9 @@
 //   NF_NOFDTEST=1   no pre-test: every polynomial goes to discf, as in upstream's code
 //   NF_FDVERIFY=1   (or NF_VERIFY=1) also run discf on every rejected polynomial; one that passes stops the task (exit 7)
 //   NF_FDBOUND=n    the bound B of the trial primes (default NF_FD_BOUND), for measurements
-// At exit one line goes to stderr:  NF_FDTEST calls=.. rejected=.. pretest=..s discf=..s bound=..
+// When the search has finished, TgtMartinet() prints one line to stderr (nfFdReport; not from atexit, because on Windows
+// boinc_finish ends the process without running atexit handlers):  NF_FDTEST calls=.. rejected=.. pretest=..s discf=..s bound=..
+// The counts are those of this run of the program (since the last restart from a checkpoint).
 #ifndef NF_FDTEST_H
 #define NF_FDTEST_H
 
@@ -65,7 +67,6 @@ static void nfFdSetup()
     nfFdPrimes.push_back((ulong)p);
     for(long long m = p*p; m < nfFdBound; m += p) comp[(size_t)m] = 1;
     }
-  atexit(nfFdReport);
 }
 
 // Dedekind's criterion at the prime p (Section 4, and dedekind_ok in Appendix A): factor f mod p as the product of the

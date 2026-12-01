@@ -309,22 +309,24 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +    nfCheckBudget = nfUseGpu ? (sc ? atoll(sc) : 5000000LL) : 0;
 +  }
 +
-@@ -335 +630 @@
+@@ -281,0 +577 @@
++  nfFdReport();   // the field-discriminant pre-test's counts and times (nf_fdtest.h)
+@@ -335 +631 @@
 -  double s1a2_mag,s2a2_mag,s1a3_mag,s2a3_mag,s1a4_mag,s2a4_mag;
 +  double s1a2_mag,s2a2_mag,s1a3_sq,s2a3_sq,s1a4_sq,s2a4_sq;
-@@ -752,0 +1048,6 @@
+@@ -752,0 +1049,6 @@
 +              // sqrt(X)<=B is replaced by 0<=X<=T with T = sqrtLeLimit(B); see there.
 +              const double T_a3  = sqrtLeLimit(2*tq[3]);
 +              const double T_a3c = sqrtLeLimit(2*tqc[3]);
 +              const double T_a4  = sqrtLeLimit(B_a4);
 +              const double T_a4c = sqrtLeLimit(B_a4c);
 +
-@@ -891,2 +1192,2 @@
+@@ -891,2 +1193,2 @@
 -                          s1a3_mag = sqrt(a31sq + lambda1*a31a32  + lambda2*a32sq);
 -                          s2a3_mag = sqrt(a31sq + lambda1c*a31a32 + lambda2c*a32sq);
 +                          s1a3_sq = a31sq + lambda1*a31a32  + lambda2*a32sq;
 +                          s2a3_sq = a31sq + lambda1c*a31a32 + lambda2c*a32sq;
-@@ -894 +1195,11 @@
+@@ -894 +1196,11 @@
 -                          if( (s1a3_mag<=2*tq[3]) && (s2a3_mag<=2*tqc[3]) )
 +                          // Same as: sqrt(s1a3_sq)<=2*tq[3] && sqrt(s2a3_sq)<=2*tqc[3]
 +#ifdef NF_COUNT
@@ -337,7 +339,7 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +                            fprintf(stderr, "NF_CHECK_SQRT mismatch (a3)\n");  exit(4); }
 +#endif
 +                          if( s1a3_sq>=0.0 && s1a3_sq<=T_a3 && s2a3_sq>=0.0 && s2a3_sq<=T_a3c )
-@@ -937,0 +1249,34 @@
+@@ -937,0 +1250,34 @@
 +                              if(nfUseGpu)
 +                                {
 +                                // The m2/m1 loops run on the GPU: queue this node.
@@ -372,11 +374,11 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +                                  }
 +                                }
 +                              if(!nfUseGpu || nfBatchChecked)
-@@ -941,0 +1287,3 @@
+@@ -941,0 +1288,3 @@
 +#ifdef NF_COUNT
 +                                nfCnt[5]++;
 +#endif
-@@ -960 +1308,12 @@
+@@ -960 +1309,12 @@
 -                                for(m1=m1_L;m1<=m1_U;++m1)
 +                                // Skip the m1 values that provably fail the a4 test below.
 +                                pari_long m1_lo = m1_L, m1_hi = m1_U;
@@ -390,12 +392,12 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +#endif
 +
 +                                for(m1=m1_lo;m1<=m1_hi;++m1)
-@@ -970,2 +1329,2 @@
+@@ -970,2 +1330,2 @@
 -                                  s1a4_mag = sqrt(a41sq + lambda1*a41a42  + lambda2*a42sq);
 -                                  s2a4_mag = sqrt(a41sq + lambda1c*a41a42 + lambda2c*a42sq);
 +                                  s1a4_sq = a41sq + lambda1*a41a42  + lambda2*a42sq;
 +                                  s2a4_sq = a41sq + lambda1c*a41a42 + lambda2c*a42sq;
-@@ -973 +1332,18 @@
+@@ -973 +1333,18 @@
 -                                  if( (s1a4_mag<=B_a4) && (s2a4_mag<=B_a4c) )
 +                                  // Same as: sqrt(s1a4_sq)<=B_a4 && sqrt(s2a4_sq)<=B_a4c
 +#ifdef NF_COUNT
@@ -415,20 +417,20 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +                                    fprintf(stderr, "NF_CHECK_SQRT mismatch (a4)\n");  exit(4); }
 +#endif
 +                                  if( s1a4_sq>=0.0 && s1a4_sq<=T_a4 && s2a4_sq>=0.0 && s2a4_sq<=T_a4c )
-@@ -1026,0 +1403,2 @@
+@@ -1026,0 +1404,2 @@
 +                                                    if(nfUseGpu)  { ++nfRefCount;  if(nfGpuCheck) nfRefFilter(bb); }
 +                                                    else {
-@@ -1056,0 +1435 @@
+@@ -1056,0 +1436 @@
 +                                                      }  // end of CPU-only buffering
-@@ -1067,0 +1447,2 @@
+@@ -1067,0 +1448,2 @@
 +                                // Leave m1 where the unpruned loop would have (used by the final checkpoint).
 +                                m1 = (m1_L > m1_U) ? m1_L : m1_U + 1;
-@@ -1093,0 +1475,2 @@
+@@ -1093,0 +1476,2 @@
 +  if(nfUseGpu)  nfGpuFlushBatch(0,0,0,0,0,0,0, StatVec, outfile, true);
 +
-@@ -1142,0 +1526 @@
+@@ -1142,0 +1527 @@
 +
-@@ -1241 +1625,67 @@
+@@ -1241 +1626,67 @@
 -  int status = polDiscTest_cpu(polBufNow, numPolysNow, polGoodFlag, NULL, numPrimes, pSet);
 +  // Exact modular pre-filter (pdfilter.f90): clears the flag only for polynomials
 +  // that provably fail; the original GMP test then runs on the survivors.
@@ -497,7 +499,7 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +      }
 +    free(exact);
 +    }
-@@ -1371,12 +1821,4 @@
+@@ -1371,12 +1822,4 @@
 -        // Compute the field discriminant of L:
 -        // NOTE: this is a computationally expensive task.
 -        GEN fldDisc = discf(f_L);
