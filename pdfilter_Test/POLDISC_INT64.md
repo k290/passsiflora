@@ -65,3 +65,24 @@ polynomial, so only the checked variant (+1%) is cheap enough.
 Done in Passiflora alone, either fix would make its output differ from the stock program's on overflowing polynomials, where the
 stock program is wrong.  That is why it is not applied here.  The checked variant is the change to propose upstream: stock and
 Passiflora would then change together and stay identical, at about 1% for the stock program.
+
+**It can be done through the patch.**  `polDiscTest_cpu.cpp` is already one of the files `patches/passiflora.patch` changes
+(comments, 32-bit `long` support), so the checked variant is one more hunk there: the int64 products and differences with
+`__builtin_mul_overflow` / `__builtin_sub_overflow`, and the switch to GMP when one overflows.  GCC and Clang have these builtins on
+every platform the release builds (MinGW, macOS, the Android NDK, FreeBSD).  The GPU programs run the same exact test on the CPU,
+so one change covers both.  The 31 test work units have no overflow, so their truth files still match.  What stays open is the
+decision above: since November 2026 Passiflora is an app of its own on the project server ("Decics - Passiflora", its own work
+units), so differing from GetDecics on overflowing polynomials may now be acceptable to the project.  That is for the project's
+administrator to decide, either for Passiflora alone or by taking the same change into GetDecics.
+
+## Searches with more primes in S
+
+The number of primes in S does not change the risk.  The int64 steps are the first two sub-resultant iterations on f and f′, and
+they see only the coefficients of f.  S enters only after the discriminant has been computed in GMP, where the loop over `pSet`
+divides out each prime exactly (fast paths for 2 and 5, a generic GMP branch for any other prime).  The content handling of f′
+(content in {1, 2, 5, 10}) comes from the degree, 10, not from S.
+
+What decides overflow is the size of the coefficients, which is set by the search region: the field, the discriminant bound and the
+congruence data.  A search with three primes in S would usually allow larger discriminants, and with them larger coefficients, while
+the headroom today is about 3.5 bits (2^59.45 against 2^63).  So before a new search, with any number of primes, run
+`poldisc_checks.sh` on its candidates (`CAND=`).  The program accepts at most three primes in S (whitepaper, condition (A1)).
