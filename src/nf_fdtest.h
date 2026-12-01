@@ -6,18 +6,20 @@
 // A polynomial f that passes the polynomial-discriminant test and is irreducible is a result exactly when its field
 // discriminant d_K has no prime factor outside S.  disc f = ind(f)^2 d_K (the index formula), so a prime p outside S that
 // divides disc f but not the index ind(f) divides d_K, and f fails (the rejection rule, Section 3).  Dedekind's criterion
-// (Section 4) proves p !| ind(f) with arithmetic modulo p.  The pre-test (Section 6) tries it at the small primes dividing disc f and at the
-// prime q when what remains of disc f is a power of q; when it proves a failure, discf is not called.  It never rejects a
-// polynomial that passes (the exactness theorem), so the counters and the output file are those of upstream's code (the
-// corollary "the output is unchanged": the pre-test runs after isirreducible and irrCount++).
+// (Section 4) proves p !| ind(f) with arithmetic modulo p.  The pre-test (Section 6) tries it at the small primes dividing
+// disc f and at the prime q when what remains of disc f is a power of q; when it proves a failure, discf is not called.  It
+// never rejects a polynomial that passes (the exactness theorem), so the counters and the output file are those of
+// upstream's code (the corollary "the output is unchanged": the pre-test runs after isirreducible and irrCount++).
 //
 // Included by TgtMartinet.cpp after pari.h.  Environment, read once:
 //   NF_NOFDTEST=1   no pre-test: every polynomial goes to discf, as in upstream's code
 //   NF_FDVERIFY=1   (or NF_VERIFY=1) also run discf on every rejected polynomial; one that passes stops the task (exit 7)
 //   NF_FDBOUND=n    the bound B of the trial primes (default NF_FD_BOUND), for measurements
-// When the search has finished, TgtMartinet() prints one line to stderr (nfFdReport; not from atexit, because on Windows
-// boinc_finish ends the process without running atexit handlers):  NF_FDTEST calls=.. rejected=.. pretest=..s discf=..s bound=..
-// The counts are those of this run of the program (since the last restart from a checkpoint).
+//   NF_FDSTATS=1    when the search has finished, print  NF_FDTEST calls=.. rejected=.. pretest=..s discf=..s bound=..
+//                   (also with NF_FDVERIFY=1).  TgtMartinet() calls nfFdReport, not atexit: on Windows boinc_finish ends
+//                   the process without running atexit handlers.  The counts are those of this run of the program.
+// Every task prints one status line, the first time a polynomial reaches the stage (as the filter does for its build):
+//   Field-discriminant pre-test: Dedekind's criterion at the primes below 100000.
 #ifndef NF_FDTEST_H
 #define NF_FDTEST_H
 
@@ -31,7 +33,7 @@
 // 10.6, 24.6 and 30.3 s without it (B = 1000: 3.0, 10.1, 13.2 s); trial division is cheap next to the factorizations.
 #define NF_FD_BOUND 100000
 
-static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false;
+static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false, nfFdStats = false;
 static long long nfFdBound = NF_FD_BOUND;
 static std::vector<ulong> nfFdPrimes;            // the primes below nfFdBound
 static long long nfFdCalls = 0, nfFdRejected = 0;
@@ -45,8 +47,10 @@ static double nfFdNow()
   return ts.tv_sec + 1e-9*ts.tv_nsec;
 }
 
+// The counts and times (NF_FDSTATS=1 or NF_FDVERIFY=1); called when the search has finished.
 static void nfFdReport()
 {
+  if(!nfFdStats) return;
   fprintf(stderr, "NF_FDTEST calls=%lld rejected=%lld pretest=%.3f s discf=%.3f s bound=%lld%s\n",
           nfFdCalls, nfFdRejected, nfFdTimePre, nfFdTimeDiscf, nfFdBound, nfFdOff ? " (off)" : "");
 }
@@ -59,6 +63,12 @@ static void nfFdSetup()
   v = getenv("NF_FDVERIFY");  nfFdVerify = (v && *v=='1');
   v = getenv("NF_VERIFY");    if(v && *v=='1') nfFdVerify = true;
   v = getenv("NF_FDBOUND");   if(v && atoll(v) >= 2 && atoll(v) <= 100000000LL) nfFdBound = atoll(v);
+  v = getenv("NF_FDSTATS");   nfFdStats = (v && *v=='1') || nfFdVerify;
+  if(nfFdOff)
+    fprintf(stderr, "Field-discriminant pre-test: off (NF_NOFDTEST=1).\n");
+  else
+    fprintf(stderr, "Field-discriminant pre-test: Dedekind's criterion at the primes below %lld%s.\n", nfFdBound,
+            nfFdVerify ? "; every rejection checked with discf (NF_FDVERIFY)" : "");
   // Sieve of Eratosthenes below nfFdBound, in long long: TgtMartinet.h undefines PARI's "long" macro, so in this file a
   // long has 32 bits on Windows (and on 32-bit ARM), and p*p would overflow for p > 46340.
   std::vector<char> comp((size_t)nfFdBound, 0);

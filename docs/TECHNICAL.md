@@ -129,8 +129,9 @@ power of a prime q < 2^64 (primality proved by PARI's `isprime`). If it holds an
 without `discf`; otherwise `discf` decides as before. A rejection is always correct (the proposal's exactness
 theorem), and the test runs after `isirreducible` and `irrCount++`, so the counters and the output file are those of
 upstream's code. Both callers use it: upstream's `testPolys` (CPU path) and `nfFinishPolys` (GPU path), through
-`nfFieldDiscPasses`. A line `NF_FDTEST calls=… rejected=… pretest=… s discf=… s` in `stderr.txt` gives the counts and
-the times. All arithmetic is PARI's (`ZX_disc`, `FpX_factor`, `FpX_gcd`, `isprime`), which the program already
+`nfFieldDiscPasses`. Every task's `stderr.txt` has one status line (`Field-discriminant pre-test: Dedekind's criterion at
+the primes below 100000.`), as the filter has one for its build; with `NF_FDSTATS=1` a line `NF_FDTEST calls=… rejected=…
+pretest=… s discf=… s` at the end gives the counts and the times. All arithmetic is PARI's (`ZX_disc`, `FpX_factor`, `FpX_gcd`, `isprime`), which the program already
 trusts for `discf` itself.
 
 ## GPU back ends
@@ -241,6 +242,7 @@ None is needed to run the programs; to choose a GPU by hand, use `--device N` or
 | `NF_NOFDTEST=1` | no field-discriminant pre-test: every irreducible polynomial goes to `discf` |
 | `NF_FDVERIFY=1` | also run `discf` on every polynomial the pre-test rejects; exit status 7 if one passes |
 | `NF_FDBOUND=N` | trial primes of the pre-test below N (default 100000), for measurements |
+| `NF_FDSTATS=1` | print the pre-test's counts and times (`NF_FDTEST …`) when the search has finished (also with `NF_FDVERIFY=1`) |
 | `NF_FORCE_BASE=1` | use the baseline (SSE2) filter build |
 | `NF_GENERAL_ALL=1` | send every lane through the general chain |
 | `NF_GPU=0` | run a GPU program on the CPU (the MUSA program: leave the card alone) |
