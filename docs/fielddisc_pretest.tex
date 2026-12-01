@@ -54,6 +54,12 @@ units: it rejects $69$ to $83$ per cent of the failures at about $0.06$\,ms per 
 \code{nfdisc}, with no wrong rejection.
 \end{abstract}
 
+\paragraph{Status (1 December 2026): implemented.}  The pre-test of Section~\ref{sec:test} is in \code{src/nf\_fdtest.h}, called from both places of
+Section~\ref{sec:plan}, with $B=10^5$ chosen from measurements of the C code.  With $B=1000$ it rejects exactly the polynomials counted in
+Section~\ref{sec:numbers} ($10{,}719$, $15{,}005$, $14{,}530$); with $B=10^5$ the stage takes $1.4$, $6.3$ and $10.3$\,s on the three units instead of $10.6$,
+$24.6$ and $30.3$\,s, and a CUDA task on a GTX~1650 $19.1$ instead of $28.8$\,s on the sf7 unit.  \code{NF\_FDVERIFY=1} (also set by \code{NF\_VERIFY=1}) checks
+every rejection against \code{discf}.  The proofs and the measurements are now also in the whitepaper (Section ``The field-discriminant pre-test'').
+
 \noindent The status of each statement is marked as in the whitepaper: \stproved (proved here), \stquoted (a textbook result,
 with a reference), \stnum (measured; the method is stated).  Section~\ref{sec:setting} fixes the notation, Section~\ref{sec:rule}
 gives the rejection rule, Section~\ref{sec:dedekind} proves Dedekind's criterion in the direction used, Section~\ref{sec:test}

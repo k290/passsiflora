@@ -124,8 +124,8 @@ Only code written for Passiflora is here; it is applied on top of the upstream G
 
 | path | what it is |
 |---|---|
-| `src/` | Passiflora's sources, copied next to upstream's: the CPU pre-filter (`pdfilter.f90`), the GPU kernel (`nf_kernel.h`, `nf_kernel.cu`, `nf_port_*.h`), the GPU host code and back ends (`nf_gpu_common.cpp`, `nf_gpu_opencl.cpp`, `nf_gpu_cuda.cpp`, `nf_gpu_musa.cpp`, `nf_musa_dev.cu`) and the CPU-only stub (`nf_gpu_stub.cpp`). |
-| `patches/passiflora.patch` | the changes to four upstream files: `GetDecics.cpp`, `TgtMartinet.cpp`, `TgtMartinet.h` (the calls of the filter and the GPU mode) and `polDiscTest_cpu.cpp` (32-bit `long` support and comments). |
+| `src/` | Passiflora's sources, copied next to upstream's: the CPU pre-filter (`pdfilter.f90`), the GPU kernel (`nf_kernel.h`, `nf_kernel.cu`, `nf_port_*.h`), the GPU host code and back ends (`nf_gpu_common.cpp`, `nf_gpu_opencl.cpp`, `nf_gpu_cuda.cpp`, `nf_gpu_musa.cpp`, `nf_musa_dev.cu`), the CPU-only stub (`nf_gpu_stub.cpp`) and the pre-test in front of PARI's field discriminant (`nf_fdtest.h`). |
+| `patches/passiflora.patch` | the changes to four upstream files: `GetDecics.cpp`, `TgtMartinet.cpp`, `TgtMartinet.h` (the calls of the filter, of the field-discriminant pre-test and the GPU mode) and `polDiscTest_cpu.cpp` (32-bit `long` support and comments). |
 | `build/` | `prepare-src.sh` assembles a source tree (upstream + patch + `src/`); `test-suite-unix.sh` runs work units against their reference outputs; the `build-*.sh` scripts and `make-release.py` are the release builds, with the paths of the release machine. |
 | `docs/` | `whitepaper.tex`/`.pdf` (algorithms, proofs, evidence), `TECHNICAL.md` (a shorter technical overview), `CHANGES-FROM-GETDECICS.md` (what differs from upstream and why), `BUILDING.md` (how to build), `INSTALL.txt` (for users). |
 | `bench/` | micro-benchmarks of the filter (`bench_filter.f90`, `timing_probe.f90`). |

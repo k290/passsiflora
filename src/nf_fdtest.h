@@ -25,7 +25,9 @@
 #include <time.h>
 #include <vector>
 
-#define NF_FD_BOUND 1000
+// B = 10^5: on the proposal's three units the stage (pre-test + the discf calls left) took 1.4, 6.3 and 10.3 s against
+// 10.6, 24.6 and 30.3 s without it (B = 1000: 3.0, 10.1, 13.2 s); trial division is cheap next to the factorizations.
+#define NF_FD_BOUND 100000
 
 static bool nfFdReady = false, nfFdOff = false, nfFdVerify = false;
 static long nfFdBound = NF_FD_BOUND;

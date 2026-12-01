@@ -16,6 +16,7 @@ gives each GPU task its device in `init_data.xml` and as `--device N`, and the p
 |---|---|---|---|
 | CPU pre-filter before the exact test | v0.1 (exact integer filter: v0.4) | exact test on every polynomial | yes: same output, shorter tasks |
 | Exact shortcuts in the enumeration loops | v0.1 | `sqrt` comparisons, full m1 range | yes |
+| Exact pre-test in front of the field discriminant (`discf`) | after v0.6.2 | `discf` on every irreducible survivor | yes: same output, less CPU per GPU task |
 | The whole search on the GPU | v0.1 | GPU runs only the discriminant test | yes |
 | GPU self-checks that stop a miscomputing GPU | v0.3, v0.4 | none | yes: an error, not a wrong result |
 | One CPU program choosing AVX2 or baseline code at run time | v0.1 | one generic build | yes |
@@ -57,6 +58,15 @@ primes that only the floating-point filter had needed.
 
 **Exact shortcuts in the enumeration** (v0.1). `sqrt(X) <= B` becomes `0 <= X <= T` with a precomputed T, and the innermost (m1)
 loop skips the part of its range where the a4 conditions provably fail. *Why:* speed; both are exact (TECHNICAL.md, section 2).
+
+**An exact pre-test in front of the field discriminant** (after v0.6.2). Upstream computes PARI's `discf` for every irreducible
+polynomial that passes the discriminant test; 99.9 % of them then fail. `src/nf_fdtest.h` first tries Dedekind's criterion at the primes
+below 10^5 that divide the polynomial's discriminant (and at q when the rest is a prime power q^k): where it holds, the prime divides the
+field discriminant and the polynomial fails, without `discf`. *Why:* in a GPU task `discf` was most of the CPU time. On three test units
+the stage now takes 1.4, 6.3 and 10.3 s instead of 10.6, 24.6 and 30.3 s, and a CUDA task on a GTX 1650 19.1 instead of 28.8 s and
+23.4 instead of 41.3 s (CPU time −37 and −46 %). The output and every counter are unchanged: a rejection is proved correct
+(`docs/fielddisc_pretest.tex`, whitepaper Section "The field-discriminant pre-test"), and every other polynomial goes through `discf`
+as before; `NF_FDVERIFY=1` checks each rejection against `discf`, as the release workflow does on the 31 test units.
 
 **The whole search on the GPU** (v0.1). The kernel runs the innermost loops and an integer version of the filter; the CPU walks
 the outer loops and finishes the roughly one polynomial in 10^5 that survives, with the same exact tests as the CPU program.

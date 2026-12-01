@@ -113,6 +113,26 @@ CPU sleeps: the CUDA program asks the driver to block (`CU_CTX_SCHED_BLOCKING_SY
 OpenCL program polls the kernel's event every millisecond (NVIDIA's OpenCL would otherwise spin
 a core), so a task uses 0.3 to 0.6 of a core on a GTX 1650 instead of a whole one.
 
+## 4. A pre-test in front of the field discriminant (`src/nf_fdtest.h`)
+
+Every polynomial that passes the discriminant test and is irreducible then goes to PARI's `discf`, and it is a result
+only if its field discriminant d_K has no prime factor outside S. In a GPU task `discf` was most of the CPU time, and
+99.9 % of the polynomials that reach it fail. `docs/fielddisc_pretest.tex` proves a cheap exact test in front of it:
+
+* disc f = ind(f)^2 d_K, so a prime p outside S that divides disc f but not the index ind(f) divides d_K, and f fails;
+* Dedekind's criterion proves p ∤ ind(f) with arithmetic modulo p: factor f mod p as ∏ φ_i^e_i, lift, put
+  G = ∏ φ_i, H = ∏ φ_i^(e_i−1), F = (GH − f)/p; if gcd(F̄, Ḡ, H̄) = 1 then p ∤ ind(f).
+
+The pre-test computes D = disc f, removes the primes of S, and tries Dedekind's criterion at every prime p < B (10^5)
+outside S that divides what is left (dividing p out when the criterion does not hold), then at q when the rest is a
+power of a prime q < 2^64 (primality proved by PARI's `isprime`). If it holds anywhere the polynomial is rejected
+without `discf`; otherwise `discf` decides as before. A rejection is always correct (the proposal's exactness
+theorem), and the test runs after `isirreducible` and `irrCount++`, so the counters and the output file are those of
+upstream's code. Both callers use it: upstream's `testPolys` (CPU path) and `nfFinishPolys` (GPU path), through
+`nfFieldDiscPasses`. A line `NF_FDTEST calls=… rejected=… pretest=… s discf=… s` in `stderr.txt` gives the counts and
+the times. All arithmetic is PARI's (`ZX_disc`, `FpX_factor`, `FpX_gcd`, `isprime`), which the program already
+trusts for `discf` itself.
+
 ## GPU back ends
 
 The kernel is written once (`src/nf_kernel.h`) in a small portable dialect of OpenCL C / CUDA C; a port header per
@@ -204,6 +224,8 @@ the first 5 million (0 to 10 in the test units), so it is the self-test that che
 * `NF_VERIFY=1` also runs the exact GMP test on every polynomial and aborts if the filter
   ever disagrees; `NF_GPUCHECK=1` runs the CPU loops next to the GPU ones and aborts if
   the polynomial counts or the filter's survivors differ.
+* `NF_FDVERIFY=1` (also turned on by `NF_VERIFY=1`) runs `discf` on every polynomial the field-discriminant pre-test
+  rejects and stops the task (exit status 7) if one passes; the release workflow runs the 31 units on Linux x86-64 so.
 * Debug builds with `-DNF_CHECK_SQRT -DNF_CHECK_PRUNE` evaluate the original enumeration
   conditions next to the shortcuts.
 * Kill/resume tests for the CPU and the GPU app.
@@ -215,7 +237,10 @@ None is needed to run the programs; to choose a GPU by hand, use `--device N` or
 | Variable | Effect |
 |---|---|
 | `NF_NOFILTER=1` | stock code path (no pre-filter) |
-| `NF_VERIFY=1` | also run the exact test on every polynomial, abort on mismatch |
+| `NF_VERIFY=1` | also run the exact test on every polynomial, abort on mismatch (and `NF_FDVERIFY=1`) |
+| `NF_NOFDTEST=1` | no field-discriminant pre-test: every irreducible polynomial goes to `discf` |
+| `NF_FDVERIFY=1` | also run `discf` on every polynomial the pre-test rejects; exit status 7 if one passes |
+| `NF_FDBOUND=N` | trial primes of the pre-test below N (default 100000), for measurements |
 | `NF_FORCE_BASE=1` | use the baseline (SSE2) filter build |
 | `NF_GENERAL_ALL=1` | send every lane through the general chain |
 | `NF_GPU=0` | run a GPU program on the CPU (the MUSA program: leave the card alone) |

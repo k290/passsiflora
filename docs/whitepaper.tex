@@ -16,10 +16,14 @@
 \newcommand{\Z}{\mathbb{Z}}
 \newcommand{\Q}{\mathbb{Q}}
 \newcommand{\K}{\mathbb{K}}
+\newcommand{\Fp}{\mathbb{F}_p}
+\newcommand{\OK}{\mathcal{O}_K}
+\newcommand{\m}{\mathfrak{m}}
 \DeclareMathOperator{\Res}{Res}
 \DeclareMathOperator{\disc}{disc}
 \DeclareMathOperator{\lc}{lc}
 \DeclareMathOperator{\cont}{cont}
+\DeclareMathOperator{\ind}{ind}
 \newcommand{\leg}[2]{\left(\frac{#1}{#2}\right)}
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\stproved}{\textsf{\small[proved]}\xspace}
@@ -65,7 +69,8 @@ the compiled filter on $25.5$ billion polynomials at tiny primes, an exact oracl
 $31$ test work units in every build, and the GPU kernel on the CPU and on a device.  It also proves what GetDecics' exact test computes, under one condition on the
 data that the search regions are designed to meet: the test's first $64$-bit steps do not overflow.  The integer filter is also faster than the floating-point
 filter it replaces: in the application the CPU filter with the exact test behind it takes $7$ to $57\%$ less time, depending on the work unit and the instruction
-set, and the GPU kernel $9$ to $12\%$ less device time.  Every result carries its status: proved, checked numerically, quoted, or assumed.
+set, and the GPU kernel $9$ to $12\%$ less device time.  A last section proves a second exact test, in front of PARI's field discriminant (Dedekind's criterion at the primes of the polynomial
+discriminant), which decides most of the polynomials that reach that step.  Every result carries its status: proved, checked numerically, quoted, or assumed.
 \end{abstract}
 
 \tableofcontents
@@ -709,6 +714,126 @@ assumptions: (A2) one thread: the filter keeps module state, and the application
 Proposition~\ref{prop:poldisc}.
 
 %======================================================================
+\section{The field-discriminant pre-test}\label{sec:fdtest}
+
+After the discriminant test, GetDecics finishes every polynomial $f$ that passed it with three more steps: PARI's irreducibility test, the \emph{field
+discriminant} $d_K$ of $K=\Q[x]/(f)$ (PARI's \code{discf}), and a check that $d_K$ has no prime factor outside $S$; $f$ is a result exactly when it is irreducible
+and passes that check.  In a Passiflora GPU task \code{discf} took $84$ to $89\%$ of the CPU time on the profiled work units, and $99.9\%$ of the polynomials that reach
+it fail.  This section proves an exact test in front of \code{discf} that decides most of those failures with arithmetic modulo a few primes (Dedekind's criterion at
+primes dividing $\disc f$), and describes its implementation (\code{src/nf\_fdtest.h}).  It is self-contained; \code{docs/fielddisc\_pretest.tex} is the original
+proposal, with the measurements in GP.
+
+\paragraph{Setting.}  $f\in\Z[x]$ is monic and irreducible of degree $n$ ($n=10$ here), $\alpha$ a root, $K=\Q(\alpha)$, $\OK$ its ring of integers,
+$R=\Z[\alpha]\subseteq\OK$, and $\ind(f)=[\OK:R]$, which is finite because both are free $\Z$-modules of rank $n$.  $f$ \emph{passes the field-discriminant test}
+for $S$ if every prime dividing $d_K$ lies in $S$; this is the test of the code: dividing $d_K\neq0$ by $p^{v_p(d_K)}$ for every $p\in S$ leaves $\pm1$ exactly when
+no other prime divides $d_K$.
+
+\begin{lemma}[The index formula]\label{lem:fdindex}\stquoted{} \cite[Ch.~I, Prop.~2.12]{neu}
+$\disc f=\ind(f)^2\,d_K$.
+\end{lemma}
+\begin{proof}
+For a $\Z$-basis $\omega_1,\dots,\omega_n$ of $\OK$ write $\alpha^{j-1}=\sum_kM_{jk}\omega_k$ with $M\in\Z^{n\times n}$.  The discriminant of a basis is the square of
+the determinant of its matrix of embeddings, so $\disc(1,\alpha,\dots,\alpha^{n-1})=(\det M)^2d_K$; the left side is $\disc f$ (Vandermonde), and $|\det M|=[\OK:R]$.
+\end{proof}
+
+\begin{proposition}[The rejection rule for $d_K$]\label{prop:fdrule}\stproved
+If a prime $p\notin S$ divides $\disc f$ but not $\ind(f)$, then $p\mid d_K$ and $f$ fails the field-discriminant test for $S$.
+\end{proposition}
+\begin{proof}
+By Lemma~\ref{lem:fdindex}, $v_p(d_K)=v_p(\disc f)-2v_p(\ind f)=v_p(\disc f)\ge1$.
+\end{proof}
+
+\noindent The filter of the earlier sections cannot help here.  A polynomial that passes the discriminant test has $|\disc f|=\prod_{p\in S}p^{a_p}\,m^2$, so its
+Legendre symbol at every filter prime is $0$ or $1$; by Lemma~\ref{lem:fdindex} it passes the field-discriminant test exactly when $v_p(\ind f)=v_p(m)$ for every prime
+$p\mid m$, $p\notin S$, a question about the ring $\Z[\alpha]$ at the primes of $m$ that residues of $\disc f$ do not see.
+
+\paragraph{Dedekind's criterion.}  Fix a prime $p$, factor $\bar f=\prod_{i=1}^r\bar\varphi_i^{e_i}$ in $\Fp[x]$ with distinct monic irreducible $\bar\varphi_i$, choose
+monic lifts $\varphi_i\in\Z[x]$, and put $G=\prod_i\varphi_i$, $H=\prod_i\varphi_i^{e_i-1}$, $F=(GH-f)/p$; $F\in\Z[x]$ because $\bar G\bar H=\bar f$.
+
+\begin{theorem}[Dedekind's criterion, the direction used]\label{thm:fdded}\stproved{} from \cite[Prop.~5.12, 5.13, Cor.~5.8, Prop.~9.2]{am}
+If $\gcd(\bar F,\bar G,\bar H)=1$ in $\Fp[x]$, then $p\nmid\ind(f)$.
+\end{theorem}
+\noindent The converse holds too \cite[Thm.~6.1.4]{cohen}; only this direction is needed, and the proof works for any choice of the lifts.
+
+\begin{lemma}\label{lem:fdideals}\stproved
+$R/pR\cong\Fp[x]/(\bar f)$; the maximal ideals of $R$ containing $p$ are $\m_i=pR+\varphi_i(\alpha)R$, pairwise distinct, and for $v\in\Z[x]$,
+$v(\alpha)\in\m_i\iff\bar\varphi_i\mid\bar v$.
+\end{lemma}
+\begin{proof}
+$x\mapsto\alpha$ maps $\Z[x]$ onto $R$; if $g(\alpha)=0$ then the monic minimal polynomial $f$ divides $g$ in $\Q[x]$, and division by the monic $f$ in $\Z[x]$ leaves a
+remainder of degree $<n$ vanishing at $\alpha$, hence $0$; so the kernel is $f\Z[x]$ and $R/pR\cong\Z[x]/(p,f)\cong\Fp[x]/(\bar f)$.  The maximal ideals of
+$\Fp[x]/(\bar f)$ are the $(\bar\varphi_i)$; their preimages are the $\m_i$, and every maximal ideal containing $p$ contains $pR$.  The last claim holds because
+$\bar\varphi_i\mid\bar f$.
+\end{proof}
+
+\begin{lemma}\label{lem:fdlocal}\stproved{} from \cite{am}
+$p\nmid\ind(f)$ if and only if, for every $i$, the maximal ideal of the local ring $R_{\m_i}$ is principal.
+\end{lemma}
+\begin{proof}
+With $T=\Z\setminus p\Z$, localization is exact and $T^{-1}(\OK/R)$ is the $p$-part of the finite group $\OK/R$, so $p\nmid\ind(f)$ iff $T^{-1}R=T^{-1}\OK$, the integral
+closure of $T^{-1}R$ \cite[Prop.~5.12]{am}; that holds iff every localization of $T^{-1}R$ at a maximal ideal is integrally closed \cite[Prop.~5.13]{am}.  Every nonzero
+prime of the noetherian domain $R$, integral over $\Z$, contracts to a nonzero prime of $\Z$ (the constant term of the minimal polynomial of a nonzero element lies in
+the ideal) and is maximal \cite[Cor.~5.8]{am}; so the maximal ideals of $T^{-1}R$ are the $T^{-1}\m_i$ (Lemma~\ref{lem:fdideals}), with localizations $R_{\m_i}$.
+These are noetherian local domains of dimension one, integrally closed iff their maximal ideal is principal \cite[Prop.~9.2]{am}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:fdded}]
+$f(\alpha)=0$ gives $G(\alpha)H(\alpha)=pF(\alpha)$.  Fix $i$, let $A=R_{\m_i}$; by Lemma~\ref{lem:fdideals}, $v(\alpha)$ is a unit of $A$ whenever
+$\bar\varphi_i\nmid\bar v$, in particular $G_i(\alpha)$ for $G_i=\prod_{j\ne i}\varphi_j$.  $\gcd(\bar G,\bar H)=\prod_{e_j\ge2}\bar\varphi_j$, so the hypothesis says
+that no $\bar\varphi_j$ with $e_j\ge2$ divides $\bar F$.  If $e_i=1$, $H(\alpha)$ is a unit and $\varphi_i(\alpha)=pF(\alpha)/(G_i(\alpha)H(\alpha))\in pA$, so
+$\m_iA=pA$.  If $e_i\ge2$, $F(\alpha)$ is a unit and $p=\varphi_i(\alpha)G_i(\alpha)H(\alpha)/F(\alpha)\in\varphi_i(\alpha)A$, so $\m_iA=\varphi_i(\alpha)A$.  In both
+cases $\m_iA$ is principal; conclude with Lemma~\ref{lem:fdlocal}.
+\end{proof}
+
+\noindent $p\mid\disc f$ exactly when some $e_i\ge2$ ($\overline{\disc f}=\disc\bar f$, and over the perfect field $\Fp$ a repeated root comes only from a repeated
+factor), so the primes worth trying are the primes of $m$ outside $S$.
+
+\begin{definition}[The pre-test]\label{def:fdtest}
+For $f$ monic and irreducible, $S$ and a bound $B$: (1) compute $D=\disc f$ and $N=|D|$ with every prime of $S$ divided out; (2) for each prime $p<B$, $p\notin S$, in
+increasing order, if $p\mid N$: \emph{reject} if Dedekind's criterion holds at $p$ (Theorem~\ref{thm:fdded}), otherwise divide every factor $p$ out of $N$; (3) if
+$N>1$ and $N=q^k$ with $q<2^{64}$ proved prime, \emph{reject} if the criterion holds at $q$; (4) otherwise the pre-test is undecided and \code{discf} decides.
+\end{definition}
+
+\begin{theorem}[Exactness]\label{thm:fdexact}\stproved
+If the pre-test rejects $f$, then $f$ fails the field-discriminant test.  Run after the irreducibility test and the increment of \code{irrCount}, with \code{discf} only
+when it is undecided, it leaves the counters and the output file, polynomial by polynomial, those of GetDecics.
+\end{theorem}
+\begin{proof}
+A rejection is at a prime $p\notin S$ (the primes of $S$ were divided out) with $p\mid N\mid\disc f$ at which the criterion holds; by Theorem~\ref{thm:fdded}
+$p\nmid\ind(f)$, and Proposition~\ref{prop:fdrule} applies.  Nothing before the test of $d_K$ changes; a rejected polynomial would neither have incremented
+\code{fdCount} nor been written, and every other polynomial goes through \code{discf} and the same test as before.
+\end{proof}
+
+\paragraph{Implementation} (\code{src/nf\_fdtest.h}).  \code{nfFieldDiscPasses} is upstream's code (\code{discf}, the division by the primes of $S$, the test for
+$\pm1$) with \code{nfFdPretest} in front; both callers use it, upstream's \code{testPolys} on the CPU path and \code{nfFinishPolys} on the GPU path.  The arithmetic
+is PARI's, as for \code{discf} itself: \code{ZX\_disc} for $D$, \code{FpX\_factor} for the factorization (its factors, monic with coefficients in $[0,p)$, are the
+lifts), \code{ZX\_mul} and \code{ZX\_sub} over $\Z$, \code{FpX\_gcd}, and \code{isprime} for $q$, which below $2^{64}$ is a proof (BPSW).  A $GH-f$ with a coefficient
+not divisible by $p$ cannot occur; the code checks it and stops the task.  $B=10^5$ (the timings below).
+
+\paragraph{Evidence} \stnum.  On the three work units of the proposal the program calls the stage $12{,}895$, $21{,}274$ and $21{,}012$ times and, with the
+proposal's bound $B=1000$, rejects $10{,}719$, $15{,}005$ and $14{,}530$ polynomials, exactly the counts of the proposal's GP code.  With \code{NF\_FDVERIFY=1} every rejected polynomial also goes through
+\code{discf} and one that passes stops the task; the release workflow runs all $31$ test work units so on Linux x86-64, with every output equal to its
+\code{.truth} file, and the other builds run them without it.
+
+\paragraph{Timings} \stnum.  The Linux programs of the release workflow on an i5-12500H (WSL, one run at a time, nothing else running), on the proposal's
+three work units: the time of the whole stage (pre-test and the \code{discf} calls left) and the share of the failures rejected; then a CUDA task on a GTX~1650
+(two runs each, within $3\%$), task time and CPU time (user and system).
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+work unit & no pre-test & $B=1000$ & $B=10^4$ & $B=10^5$ \\ \midrule
+\code{sf7\_DS-12x12\_Grp811471of1000000} & $10.6$\,s & $3.0$\,s ($83\%$) & $1.7$\,s ($95\%$) & $1.4$\,s ($99.8\%$) \\
+\code{sf5\_DS-16x12\_Grp64300of1600000}  & $24.6$\,s & $10.1$\,s ($71\%$) & $7.7$\,s ($83\%$) & $6.3$\,s ($90\%$) \\
+\code{sf5\_DS-16x12\_Grp82890of1600000}  & $30.3$\,s & $13.2$\,s ($69\%$) & $12.9$\,s ($79\%$) & $10.3$\,s ($86\%$) \\ \midrule
+CUDA task, sf7 unit: time, CPU & $28.8$, $26.6$\,s & $20.6$, $18.5$\,s & & $19.1$, $16.9$\,s \\
+CUDA task, first sf5 unit: time, CPU & $41.3$, $39.1$\,s & $27.0$, $24.7$\,s & & $23.4$, $21.3$\,s \\
+\bottomrule
+\end{tabular}
+\end{center}
+The pre-test itself takes $0.1$ to $0.13$\,ms per polynomial and grows little with $B$: the factorizations, not the trial divisions, are its cost.  In the CPU program
+the stage is $6$ to $14\%$ of a task, and the pre-test saves $5$ to $10\%$ of the task time.
+
+%======================================================================
 \section{Evidence}\label{sec:evidence}
 
 The theorems are about the program text and the mathematics; the compiler, the device and the code of GetDecics are trusted only as far as the following checks
@@ -1145,7 +1270,8 @@ claim & status & rests on \\ \midrule
 (C1) soundness & \stproved & Theorems A--D, Proposition~\ref{prop:poldisc}, the interface; assumes (H), compiler correctness, (S2), (S3) \\
 (C2) safety & \stproved & range proofs, size limits, the masked-loop lemma; assumes (S2), (S3) (start-up check), the CPU's report of AVX2/FMA \\
 (C3) integration & \stproved{} \stnum & the glue proposition; $31$ units in both builds and through OpenCL and CUDA; assumes (A2) \\
-GPU filter & \stproved & Theorem E; assumes the device compiler and device correct (tested on the device at start-up), host and device code of one format (checked at start-up) \\ \midrule
+GPU filter & \stproved & Theorem E; assumes the device compiler and device correct (tested on the device at start-up), host and device code of one format (checked at start-up) \\
+field-discriminant pre-test & \stproved{} \stnum & Theorem~\ref{thm:fdexact}; the index formula (quoted); assumes PARI's \code{ZX\_disc}, \code{FpX\_factor}, \code{FpX\_gcd} and \code{isprime} correct, as the program already does for \code{discf}; \code{NF\_FDVERIFY} on the $31$ units \\ \midrule
 compiler correctness & \stassume & tiny-prime test, arithmetic checks with two GCC versions, oracle test, start-up check; docs/BUILDING.md names the checked compilers \\
 (S2), (S3) & \stassume & as above, on x86-64 with GCC~15.2 and~16.2; in every build the start-up check switches the filter off if the compiled loads or reductions disagree with exact values \\
 (H) & \stassume & the enumeration's search region (the GetDecics author's statement); no overflow on $733{,}855$ real candidates and shifts, largest value $2^{59.45}$ against $2^{63}$; none among the $14{,}846{,}153{,}955$ polynomials of the $31$ test work units \\
@@ -1290,7 +1416,9 @@ the Windows timing runs, so a program that reports the offset should print it af
 \begin{thebibliography}{9}
 \bibitem{gd} GetDecics, the NumberFields@home application, \url{https://github.com/drivere/get-decics-numberfields} (commit \code{638ca4e}).
 \bibitem{cohen} H.~Cohen, \emph{A Course in Computational Algebraic Number Theory}, GTM 138, Springer, 1993.
+\bibitem{am} M.~F. Atiyah, I.~G. Macdonald, \emph{Introduction to Commutative Algebra}, Addison-Wesley, 1969.
 \bibitem{lang} S.~Lang, \emph{Algebra}, revised third edition, GTM 211, Springer, 2002.
+\bibitem{neu} J.~Neukirch, \emph{Algebraic Number Theory}, Grundlehren der mathematischen Wissenschaften 322, Springer, 1999.
 \end{thebibliography}}
 
 \end{document}
