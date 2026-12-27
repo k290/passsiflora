@@ -8,8 +8,9 @@ cp /mnt/c/Users/Alp/Documents/nf-fast/src/* .
 INC="-I. -I$B -I$B/lib -I$B/api -I$WP/src/headers -I$WP/Omingw-x86_64 -I$G/include"
 x86_64-w64-mingw32-gfortran -O3 -march=x86-64 -mavx2 -mno-popcnt -cpp -DPDF_MOD=pdfilter_v3 "-DPDF_INIT_NAME='pdf_init_v3'" "-DPDF_FILTER_NAME='pdf_filter_v3'" -c pdfilter.f90 -o pdfilter_v3.o
 x86_64-w64-mingw32-gfortran -O3 -march=x86-64 -mtune=generic -cpp -DPDF_MOD=pdfilter_base "-DPDF_INIT_NAME='pdf_init_base'" "-DPDF_FILTER_NAME='pdf_filter_base'" -c pdfilter.f90 -o pdfilter_base.o
-# upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md)
-x86_64-w64-mingw32-g++ -O3 -fwrapv -w -DMINGW -DAPP_VERSION_CPU_STD $INC -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
+# upstream's exact test with -fwrapv: an int64 overflow in it wraps by definition (docs/TECHNICAL.md).  GMP_STATICLIB: GMP is
+# linked statically, so gmp.h must not declare its functions dllimport (MSYS2's gmp.h does unless it is defined, since 6.3.0-3)
+x86_64-w64-mingw32-g++ -O3 -fwrapv -w -DMINGW -DGMP_STATICLIB -DAPP_VERSION_CPU_STD $INC -c -o polDiscTest_cpu.o polDiscTest_cpu.cpp
 for f in TgtMartinet GetDecics; do
   x86_64-w64-mingw32-g++ -O3 -w -DMINGW -DAPP_VERSION_CPU_STD $INC -c -o $f.o $f.cpp
 done

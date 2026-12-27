@@ -4,7 +4,8 @@
 #   PARI_SRC  upstream's Pari/pari-2.8-1711-ge5c317c     WP     where PARI is built (the WP of build-windows-gpu.sh)
 #   GMP       GMP for MinGW (include/, lib/)             TOOLS  where the helper scripts mingwcc and winrun are written
 #   AR, RANLIB   LOG (- = no log file)
-# mingwcc: Configure wants the -o target without the .exe suffix, and PARI 2.8 needs gnu11 and -fcommon with newer compilers.
+# mingwcc: Configure wants the -o target without the .exe suffix, and PARI 2.8 needs gnu11 and -fcommon with newer compilers;
+# GMP_STATICLIB because GMP is linked statically (MSYS2's gmp.h declares its functions dllimport otherwise, since 6.3.0-3).
 PARI_SRC=${PARI_SRC:-/root/nf/upstream/Pari/pari-2.8-1711-ge5c317c}
 WP=${WP:-/mnt/c/Users/Alp/AppData/Local/Temp/nfw/wpari}
 GMP=${GMP:-/root/nf/wgmp}
@@ -23,7 +24,7 @@ cat > "$TOOLS/mingwcc" <<'W'
 #!/bin/bash
 out=""; prev=""
 for a in "$@"; do if [ "$prev" = "-o" ]; then out="$a"; fi; prev="$a"; done
-x86_64-w64-mingw32-gcc -std=gnu11 -fcommon -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types "$@"
+x86_64-w64-mingw32-gcc -std=gnu11 -fcommon -DGMP_STATICLIB -Wno-implicit-function-declaration -Wno-int-conversion -Wno-incompatible-pointer-types "$@"
 rc=$?
 if [ -n "$out" ] && [ -f "$out.exe" ] && [ ! -f "$out" ]; then mv "$out.exe" "$out"; fi
 exit $rc
