@@ -1,6 +1,6 @@
 #!/bin/bash
 # Assembles the source tree to compile: the five upstream files this app needs, patched, plus Passiflora's own files.
-#   UPSTREAM  = a checkout of drivere/get-decics-numberfields (commit 638ca4e)
+#   UPSTREAM  = a checkout of drivere/get-decics-numberfields (commit 45da186)
 #   PASSIFLORA = this repository
 #   OUT       = where to put the tree
 # nf_cuda_fatbin.h (built by build-cuda-kernel.sh) is copied if it exists in $OUT_FATBIN.

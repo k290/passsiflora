@@ -1,5 +1,5 @@
 $ git -C upstream log --oneline -1
-638ca4e Merge pull request #5 from drivere/cleanupTestDirectory
+45da186 Merge pull request #9 from MarrasFederico/mingw-dependency-paths
 $ git -C upstream status --short | wc -l
 0
 $ ls upstream/Test/dataFiles | grep -c '\.dat$'

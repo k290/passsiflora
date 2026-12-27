@@ -2,7 +2,7 @@
 
 | Component | Version | License | Where from |
 |---|---|---|---|
-| GetDecics (algorithm, BOINC wrapper, CPU test) | upstream commit `638ca4e` (2021-01-16) | no license stated | <https://github.com/drivere/get-decics-numberfields> |
+| GetDecics (algorithm, BOINC wrapper, CPU test) | upstream commit `45da186` (2026-12-22) | no license stated | <https://github.com/drivere/get-decics-numberfields> |
 | PARI/GP library (static) | 2.8 development snapshot `2.8-1711-ge5c317c` | GPL-2.0-or-later | the `Pari/pari-2.8-1711-ge5c317c` directory of the upstream repository |
 | GMP (static) | 6.2.1 (Linux), 6.1.2 (Windows, from the upstream repository's MinGW64 build) | LGPL-3.0-or-later or GPL-2.0-or-later | <https://gmplib.org> |
 | BOINC API / library (static) | 8.x | LGPL-3.0-or-later | <https://github.com/BOINC/boinc> |

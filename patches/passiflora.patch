@@ -1,6 +1,6 @@
 diff -U0 -r a/GetDecicsSrc/GetDecics.cpp b/GetDecicsSrc/GetDecics.cpp
---- a/GetDecicsSrc/GetDecics.cpp	2026-10-15 02:53:56.673642400 +0300
-+++ b/GetDecicsSrc/GetDecics.cpp	2026-10-15 02:53:56.705150700 +0300
+--- a/GetDecicsSrc/GetDecics.cpp	2026-12-27 08:30:47.751892900 +0200
++++ b/GetDecicsSrc/GetDecics.cpp	2026-12-27 08:31:05.739179400 +0200
 @@ -102,0 +103,3 @@
 +extern int nfArgc;
 +extern char **nfArgv;
@@ -9,8 +9,8 @@ diff -U0 -r a/GetDecicsSrc/GetDecics.cpp b/GetDecicsSrc/GetDecics.cpp
 +
 +  nfArgc = argc;  nfArgv = argv;
 diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
---- a/GetDecicsSrc/TgtMartinet.cpp	2026-10-15 02:53:57.710362600 +0300
-+++ b/GetDecicsSrc/TgtMartinet.cpp	2026-10-15 02:53:57.739393600 +0300
+--- a/GetDecicsSrc/TgtMartinet.cpp	2026-12-27 08:30:47.894574800 +0200
++++ b/GetDecicsSrc/TgtMartinet.cpp	2026-12-27 08:34:00.100677600 +0200
 @@ -20,0 +21,6 @@
 +#include "nf_gpu.h"
 +#include <vector>
@@ -196,7 +196,7 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +  for(int k=0; k<numPrimes; k++)  pSet[k] = (int)itos((GEN)Sg[k+1]);
 +  nfPdfSetup(numPrimes, pSet);
 +
-+  // As in testPolys: the filter agrees with polDiscTest_cpu while its int64 steps stay in range (see there).
++  // As in testPolys: the filter and polDiscTest_cpu both decide by the true discriminant (see there).
 +  size_t total = polys.size()/11;
 +  for(size_t off=0; off<total; off += polyBufferSize) {
 +    int m = (int)std::min((size_t)polyBufferSize, total-off);
@@ -429,14 +429,13 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +
 @@ -1142,0 +1527 @@
 +
-@@ -1241 +1626,67 @@
+@@ -1241 +1626,66 @@
 -  int status = polDiscTest_cpu(polBufNow, numPolysNow, polGoodFlag, NULL, numPrimes, pSet);
 +  // Exact modular pre-filter (pdfilter.f90): clears the flag only for polynomials
 +  // that provably fail; the original GMP test then runs on the survivors.
-+  // The filter decides by the true discriminant.  polDiscTest_cpu agrees with it only while its first two
-+  // iterations, done in int64 without overflow checks, stay in range; the search regions keep them below 2^60,
-+  // so the output is the stock program's.  A work unit with much larger polynomials could change that: see the
-+  // comment above the first iteration in polDiscTest_cpu.cpp before running one.
++  // The filter decides by the true discriminant, and so does polDiscTest_cpu: upstream checks each of its int64
++  // steps for overflow and redoes such a polynomial in multi-precision (commit 2f088ea).  So the output is the
++  // stock program's for every polynomial.
 +  static int pdfReady = 0;
 +  static int noFilter = 0;
 +  static long long maxPolys = 0;
@@ -499,8 +498,8 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +    free(exact);
 +    }
 diff -U0 -r a/GetDecicsSrc/TgtMartinet.h b/GetDecicsSrc/TgtMartinet.h
---- a/GetDecicsSrc/TgtMartinet.h	2026-10-15 02:53:58.145419600 +0300
-+++ b/GetDecicsSrc/TgtMartinet.h	2026-10-15 02:53:58.174426100 +0300
+--- a/GetDecicsSrc/TgtMartinet.h	2026-12-27 08:30:47.962747100 +0200
++++ b/GetDecicsSrc/TgtMartinet.h	2026-12-27 08:31:05.780939600 +0200
 @@ -23,0 +24,12 @@
 +// pdfilter.f90 is built once per instruction-set level on x86-64 (AVX2+FMA and
 +// baseline SSE2) and picked at run time; elsewhere there is a single build.
@@ -515,8 +514,8 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.h b/GetDecicsSrc/TgtMartinet.h
 +extern "C" void pdf_filter(const long long*, int, signed char*);
 +#endif
 diff -U0 -r a/GetDecicsSrc/polDiscTest_cpu.cpp b/GetDecicsSrc/polDiscTest_cpu.cpp
---- a/GetDecicsSrc/polDiscTest_cpu.cpp	2026-10-15 02:53:58.618456800 +0300
-+++ b/GetDecicsSrc/polDiscTest_cpu.cpp	2026-10-15 02:53:58.658976600 +0300
+--- a/GetDecicsSrc/polDiscTest_cpu.cpp	2026-12-27 08:30:48.030892200 +0200
++++ b/GetDecicsSrc/polDiscTest_cpu.cpp	2026-12-27 08:31:05.919792200 +0200
 @@ -8,0 +9,6 @@
 +#include <limits.h>
 +
@@ -524,29 +523,15 @@ diff -U0 -r a/GetDecicsSrc/polDiscTest_cpu.cpp b/GetDecicsSrc/polDiscTest_cpu.cp
 +#if !defined(MINGW) && (ULONG_MAX == 0xFFFFFFFFUL)
 +#define NF_LONG32
 +#endif
-@@ -48 +54 @@
+@@ -44 +50 @@
+-#ifndef MINGW
++#if !defined(MINGW) && !defined(NF_LONG32)
+@@ -62 +68 @@
 -#ifdef MINGW
 +#if defined(MINGW) || defined(NF_LONG32)
-@@ -141,0 +148,6 @@
-+    // Passiflora: nothing in the two iterations below checks that an int64 product or difference fits.  For the
-+    // polynomials of the searches the largest value is about 2^60 (2^59.45 on real candidates; none of the 14.8 billion
-+    // polynomials of the 31 test work units overflows).  A larger polynomial can overflow: the value then wraps modulo
-+    // 2^64 (this file is compiled with -fwrapv), and the verdict can be wrong in either direction.  The pre-filter in
-+    // front of this test is exact, so such a polynomial could also make Passiflora's counters differ from the stock
-+    // program's.  Constant terms near 2^62 are an example (pdfilter_Test/POLDISC_INT64.md).
-@@ -214 +226 @@
--      #ifndef MINGW
-+      #if !defined(MINGW) && !defined(NF_LONG32)
-@@ -251 +263 @@
--      #ifndef MINGW
-+      #if !defined(MINGW) && !defined(NF_LONG32)
-@@ -273 +285 @@
--      #ifndef MINGW
-+      #if !defined(MINGW) && !defined(NF_LONG32)
-@@ -293 +305 @@
--    #ifndef MINGW
-+    #if !defined(MINGW) && !defined(NF_LONG32)
-@@ -773,0 +786,12 @@
+@@ -825,0 +832,12 @@
++}
++#endif
 +
 +#ifdef NF_LONG32
 +// longs (and the GMP limbs) are 32 bits: build the 64-bit value from two halves.
@@ -557,5 +542,3 @@ diff -U0 -r a/GetDecicsSrc/polDiscTest_cpu.cpp b/GetDecicsSrc/polDiscTest_cpu.cp
 +  mpz_mul_2exp(mpA, mpA, 32);
 +  mpz_add_ui(mpA, mpA, (unsigned long)(u & 0xFFFFFFFFULL));
 +  if(A<0) mpz_neg(mpA, mpA);
-+}
-+#endif

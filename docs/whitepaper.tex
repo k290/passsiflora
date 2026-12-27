@@ -62,8 +62,8 @@ of this kind is acceptable only if it never discards a polynomial that passes.  
 reduction on the CPU, unsigned Montgomery reduction on the GPU) and proves that the program as written makes exactly the decisions of the exact algorithms,
 independently of the floating-point environment.  It states the contract between the filter and the application and reports the evidence: an exhaustive test of
 the compiled filter on $25.5$ billion polynomials at tiny primes, an exact oracle with deliberate faults, a differential test of GetDecics' own exact test, the
-$31$ test work units in every build, and the GPU kernel on the CPU and on a device.  It also proves what GetDecics' exact test computes, under one condition on the
-data that the search regions are designed to meet: the test's first $64$-bit steps do not overflow.  The integer filter is also faster than the floating-point
+$31$ test work units in every build, and the GPU kernel on the CPU and on a device.  It also proves what GetDecics' exact test computes, for every
+polynomial: the test checks its first $64$-bit steps for overflow and computes a polynomial whose steps overflow in multi-precision.  The integer filter is also faster than the floating-point
 filter it replaces: in the application the CPU filter with the exact test behind it takes $7$ to $57\%$ less time, depending on the work unit and the instruction
 set, and the GPU kernel $9$ to $12\%$ less device time.  Every result carries its status: proved, checked numerically, quoted, or assumed.
 \end{abstract}
@@ -82,7 +82,7 @@ $D=\disc(f)\neq0$ and $|D|=\bigl(\prod_{p\in S}p^{\alpha_p}\bigr)m^2$ for some i
 \end{definition}
 
 Almost no polynomial passes, and the stock CPU application spends about $98\%$ of its time in this test \streport.  \emph{Passiflora} is a patch to GetDecics
-(source at commit \code{638ca4e}) with new source files for a pre-filter and for the GPU code.  The enumeration and the exact test remain GetDecics' own code;
+(source at commit \code{45da186}) with new source files for a pre-filter and for the GPU code.  The enumeration and the exact test remain GetDecics' own code;
 Passiflora decides which polynomials reach the test, and its output must be exactly that of the stock program.
 
 \paragraph{The idea.}  If $f$ passes, then modulo a suitable prime $q$ its discriminant is a square or zero (Proposition~\ref{prop:rule}).  So a Legendre
@@ -106,11 +106,10 @@ Section~\ref{sec:speed} the performance.  Section~\ref{sec:ledger} lists what ev
 commands that reproduce the checks, and Appendix~\ref{app:stack} a remedy, not in the patch, for a speed effect that only the Windows programs show.  Each result
 is marked \stproved, \stnum (by a complete or stated finite computation, or by tests), \stquoted, \streport or \stassume.
 
-\paragraph{One assumption about the data.}  Everything is proved for every input except one link: that GetDecics' exact test computes the definition of
-passing.  It does so only while its first two iterations, which it runs in $64$-bit integers without overflow checks, stay in range: hypothesis (H) of
-Section~\ref{sec:poldisc}.  The search regions keep these values below $2^{60}$, and none of the $14.8$ billion polynomials of the $31$ test work units
-overflows.  For a polynomial outside, GetDecics can give a wrong verdict, and Passiflora's counters can then differ from the stock program's.  Whoever widens a
-search region, or gives the program other polynomials, has to check (H) first; the source says so where the filter is called and above the $64$-bit steps.
+\paragraph{No assumption about the data.}  Everything is proved for every input, including the link between the filter and the application: that GetDecics'
+exact test computes the definition of passing (Section~\ref{sec:poldisc}).  The test runs its first two iterations in $64$-bit integers and checks every one of
+those steps for overflow (GetDecics commit \code{2f088ea}, in Passiflora from v0.7.0).  Up to v0.6.2 the steps were unchecked, and this link rested on a
+hypothesis about the data, that the search regions keep them in range; Section~\ref{sec:poldisc} gives what was measured for those versions.
 
 %======================================================================
 \section{The rejection rule}\label{sec:background}
@@ -573,7 +572,7 @@ In the application the filter's rejections take the place of verdicts of GetDeci
 It follows Cohen's sub-resultant algorithm \cite[Algorithm~3.3.7]{cohen} on $A=f$ and $B=f'$: with $g=h=1$, it repeats $\delta=\deg A-\deg B$,
 $R=\mathrm{prem}(A,B)$ (the pseudo-remainder $\lc(B)^{\delta+1}A\bmod B$), $A\leftarrow B$, $B\leftarrow R/(gh^\delta)$, $g\leftarrow\lc A$,
 $h\leftarrow h^{1-\delta}g^\delta$, until $\deg B\le0$.  The numbers grow to about a thousand bits, so the test uses GMP; to save time it does the first two
-iterations in $64$-bit integers (\code{int64}) and only then switches to GMP.  At the end it removes every factor of the primes of $S$ from its result \code{polDisc}
+iterations in $64$-bit integers (\code{int64}), checking every step for overflow, and only then switches to GMP.  At the end it removes every factor of the primes of $S$ from its result \code{polDisc}
 and asks whether what remains is a perfect square.
 
 \begin{lemma}[Sub-resultants]\stquoted
@@ -582,12 +581,15 @@ $s\,t\,h^{1-\deg A}\lc(B)^{\deg A}$ is $\Res(A_0,B_0)$, where $t$ is the product
 \end{lemma}
 
 \begin{proposition}[What the exact test computes]\label{prop:poldisc}\stproved
-Let $f$ be monic of degree $10$ with \code{int64} coefficients, and suppose (H): no \code{int64} value computed in the first two iterations of
-\code{polDiscTest\_cpu} leaves the \code{int64} range.  Then $|\disc f|=r^2|\code{polDisc}|$ for a nonzero rational $r$, and \code{polDiscTest\_cpu} sets the flag
+Let $f$ be monic of degree $10$ with \code{int64} coefficients, and let \code{polDiscTest\_cpu} be GetDecics' at commit \code{45da186} (with the patch).  Then $|\disc f|=r^2|\code{polDisc}|$ for a nonzero rational $r$, and \code{polDiscTest\_cpu} sets the flag
 to $1$ exactly when $f$ passes.
 \end{proposition}
 \begin{proof}
-By (H) every \code{int64} expression has its mathematical value and the conversions to GMP are exact, so the computation is one over $\Z$.
+Every \code{int64} product and difference of the first two iterations is computed with an overflow check (\code{\_\_builtin\_mul\_overflow},
+\code{\_\_builtin\_sub\_overflow}).  If one in the derivative or the first iteration overflows, the code recomputes both in GMP from the coefficients of $f$; if
+one in the second iteration overflows, it drops that iteration, which works on copies, and continues in GMP from the values of the first.  So every value the
+computation uses has its mathematical value; the conversions to GMP are exact (where a \code{long} has $32$ bits, through the two halves of the value), and the
+computation is one over $\Z$.
 \emph{Initialisation:} $\lc(f')=10$, so $\cont(f')$ divides $10$; the coefficients of the odd powers of $f'$ are even, so $2\mid\cont(f')$ exactly when the even-power
 coefficients are even, which the code tests, and it tests $5$ likewise; it divides $B$ by $\cont(f')$, and $\cont(f)=1$.
 \emph{Pseudo-remainders:} each elimination step multiplies by $\lc B$ and subtracts a multiple of $B$ that removes the leading term, $\delta+1$ times in all
@@ -602,12 +604,11 @@ Proposition~\ref{prop:F1}, $|\disc f|=\cont(f')^{10}|h^{1-d}b_0^d|=r^2|\code{pol
 exactly when $v_p(\code{polDisc})$ is even for all $p\notin S$, which the factor $r^2$ does not change.  This is Definition~\ref{def:pass}.
 \end{proof}
 
-\paragraph{Hypothesis (H).}  The two \code{int64} iterations multiply coefficients of $f$ by coefficients of $f'$, and then by coefficients of the first remainder;
-the code does not check that these products fit into $63$ bits and relies on the polynomials it is given.  The polynomials of the enumeration are bounded by its
-search region, and the author of GetDecics states that polynomials generated for the fields under test do not overflow these steps \streport.  The source shows the
-same design: it sends one branch of the second iteration, where ``the result would exceed a long'', to GMP.  For a polynomial outside the region the overflow is
-undefined behaviour in C as GetDecics is built; Passiflora compiles the test with \code{-fwrapv}, so that the value wraps around modulo $2^{64}$ by definition (as it
-does in practice anyway).  The GMP steps that follow then work on a wrong number, and the verdict can be wrong in either direction.
+\paragraph{The \code{int64} steps.}  The two \code{int64} iterations multiply coefficients of $f$ by coefficients of $f'$, and then by coefficients of the first
+remainder.  Since commit \code{2f088ea} GetDecics checks each of these products and differences, as in the proof, so the proposition needs no condition on the
+polynomials.  Up to commit \code{638ca4e} it did not: it relied on the polynomials it is given, and the author of GetDecics states that polynomials generated for
+the fields under test do not overflow these steps \streport.  Outside that range the value wrapped around and the verdict could be wrong in either direction
+(\emph{Earlier versions}, below).  Passiflora compiles the test with \code{-fwrapv} in every version.
 
 \paragraph{Measurement.}  The program \code{test\_poldisc.cpp} links the compiled \code{polDiscTest\_cpu} of GetDecics, compares its flag with the definition computed
 independently by PARI (the discriminant, the primes of $S$ removed, the square test), and replays the \code{int64} steps in $128$-bit integers to detect an overflow.
@@ -615,38 +616,38 @@ It runs the real candidates of the application, the results of the test work uni
 polynomials built to pass, square factors), which the enumeration does not produce (Table~\ref{tab:poldisc}).
 
 \begin{table}[ht]
-\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\caption{The compiled \code{polDiscTest\_cpu} of GetDecics against the definition (PARI), and the Passiflora filter, on $10{,}735{,}681$ polynomials ($S=\{2,5\}$).
-``ovf'': an \code{int64} step of GetDecics overflows; ``differ'': the flag of GetDecics is not the definition's.}\label{tab:poldisc}
+\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{The compiled \code{polDiscTest\_cpu} of GetDecics (\code{45da186} with the patch) against the definition (PARI), and the Passiflora filter, on
+$10{,}735{,}681$ polynomials ($S=\{2,5\}$).  ``ovf'': an \code{int64} step overflows, and GetDecics computes the polynomial in GMP; ``differ'': the flag of
+GetDecics is not the definition's; ``\code{638ca4e}'': the same for the unchecked version.}\label{tab:poldisc}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 & & \multicolumn{2}{c}{pass} & & \multicolumn{2}{c}{differ} & \multicolumn{2}{c}{filter} \\ \cmidrule(lr){3-4} \cmidrule(lr){6-7} \cmidrule(l){8-9}
-family & polynomials & GetDecics & definition & ovf & no ovf & ovf & rejects & rejects passing \\ \midrule
+family & polynomials & GetDecics & definition & ovf & \code{45da186} & \code{638ca4e} & rejects & rejects passing \\ \midrule
 random, $|a_i|\le3$ & 3,000,000 & 458 & 458 & 0 & 0 & 0 & 2,930,945 & 0 \\
 random, $|a_i|\le100$ & 2,000,000 & 0 & 0 & 0 & 0 & 0 & 1,999,948 & 0 \\
 random, $|a_i|\le10^6$ & 1,000,000 & 0 & 0 & 999,961 & 0 & 0 & 1,000,000 & 0 \\
 built to pass, small & 2,000,000 & 1,999,939 & 1,999,939 & 0 & 0 & 0 & 0 & 0 \\
-built to pass, large & 1,000,000 & 155,735 & 1,000,000 & 844,277 & 0 & 844,265 & 0 & 0 \\
+built to pass, large & 1,000,000 & 1,000,000 & 1,000,000 & 844,277 & 0 & 844,265 & 0 & 0 \\
 square factor & 1,000,000 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
 real candidates & 733,855 & 0 & 0 & 0 & 0 & 0 & 733,855 & 0 \\
 the $83$ results, transformed & 1,826 & 1,826 & 1,826 & 0 & 0 & 0 & 0 & 0 \\ \midrule
-all & 10,735,681 & 2,157,958 & 3,002,223 & 1,844,238 & 0 & 844,265 & 6,664,748 & 0 \\
+all & 10,735,681 & 3,002,223 & 3,002,223 & 1,844,238 & 0 & 844,265 & 6,664,748 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{What it shows} \stnum.  Wherever (H) holds, GetDecics agrees with the definition: on all $8{,}891{,}443$ polynomials without an overflow, as the
-proposition says.  Outside (H), with coefficients far outside the search region, the \code{int64} steps overflow and the answer is no longer the definition's.
-Coefficient size alone is not the measure: the real candidates have coefficients up to $2.1\cdot10^9$ and never overflow, because their coefficients grow with the
-degree as those of polynomials with roots of moderate size do, which is what the search region produces.  What matters is the largest value the \code{int64} steps
-form.
+\paragraph{What it shows} \stnum.  GetDecics agrees with the definition on all $10{,}735{,}681$ polynomials, the $1{,}844{,}238$ whose \code{int64} steps
+overflow included, as the proposition says.  Coefficient size alone is not what makes a step overflow: the real candidates have coefficients up to $2.1\cdot10^9$
+and none overflows, because their coefficients grow with the degree as those of polynomials with roots of moderate size do, which is what the search region
+produces.
 
-\paragraph{The evidence on real data} \stnum.  On the $146{,}771$ candidates captured from seven real work units the largest \code{int64} value is $2^{59.45}$, a factor
-of about $12$ below the limit $2^{63}$; on the $83$ results of the test work units it is $2^{48.5}$; on all $733{,}855$ real candidates and shifts of
-Table~\ref{tab:poldisc} no step overflows.  A copy of the application that replays the \code{int64} steps of every polynomial before the filter (the $128$-bit replay of
-\code{test\_poldisc.cpp}) found no overflow among the $14{,}846{,}153{,}955$ polynomials of the $31$ test work units, all of which gave their truth files.  This
-supports the author's statement, but it is a measurement, not a proof from the search bounds: (H) remains a named assumption, with three and a half bits of measured
-headroom.
+\paragraph{Earlier versions} \stnum.  GetDecics up to \code{638ca4e}, and Passiflora up to v0.6.2, ran these steps unchecked.  On the polynomials of
+Table~\ref{tab:poldisc} that version agrees with the definition on all $8{,}891{,}443$ without an overflow and differs on $844{,}265$ of those with one.  On real
+data its steps stayed in range: on the $146{,}771$ candidates captured from seven real work units the largest \code{int64} value is $2^{59.45}$, a factor of about
+$12$ below the limit $2^{63}$; on the $83$ results of the test work units it is $2^{48.5}$; and a copy of the application that replays the \code{int64} steps of
+every polynomial before the filter found no overflow among the $14{,}846{,}153{,}955$ polynomials of the $31$ test work units, all of which gave their truth files.
+This supported the author's statement, but as a measurement, not a proof from the search bounds.
 
 \paragraph{The mechanism, illustrated.}  The following polynomial is constructed; the enumeration does not produce it.  One of the $83$ results in the truth files is
 $f=x^{10}+600x^7+1350x^6-800x^5+115000x^4+405000x^3+265625x^2-540000x+185000$.  Multiplying its roots by $3$ gives
@@ -654,18 +655,17 @@ $f=x^{10}+600x^7+1350x^6-800x^5+115000x^4+405000x^3+265625x^2-540000x+185000$.  
 g=3^{10}f(x/3)=x^{10}+16200x^7+109350x^6-194400x^5+83835000x^4+885735000x^3\\
 +1742765625x^2-10628820000x+10924065000 ,
 \end{multline*}
-which defines the same field, and $\disc g=3^{90}\disc f$, so $g$ passes as $f$ does.  Its largest \code{int64} value would be about $2^{67}$, and GetDecics
-rejects it; with the roots multiplied by $2$ the largest value is about $2^{56.5}$ and GetDecics accepts it.
+which defines the same field, and $\disc g=3^{90}\disc f$, so $g$ passes as $f$ does.  Its largest \code{int64} value would be about $2^{67}$: GetDecics up to
+\code{638ca4e} rejects it, and the checked test computes it in GMP and accepts it.  With the roots multiplied by $2$ the largest value is about $2^{56.5}$, and
+both versions accept it.
 
-\paragraph{Passiflora and (H).}  Passiflora keeps the exact test as GetDecics has it (its patch changes only the test's conversions for a $32$-bit \code{long} and adds
-comments, and \code{-fwrapv} only defines what an overflow does), so that its output is the stock program's.  The filter rejects only polynomials that provably do not pass, so it never needs (H) for its own soundness;
-(H) enters only where the filter's verdicts are compared with those of the exact test (contract (C1)).  Outside (H) the filter can differ from the stock program only
-by rejecting a polynomial that the exact test wrongly accepts.  That did not happen in the tests (last column of Table~\ref{tab:poldisc}), but it can be constructed
-\stnum.  When $B_9=10/\cont(f')$ is even, the \code{int64} steps see the constant term $a_0$ only through $B_9^2a_0$, and $4\mid B_9^2$, so adding $2^{62}$ to $a_0$
-leaves every wrapped value unchanged: $h=x^{10}+x^9-3x^8-2x^7+x^6-x^5-x^3+3x^2+2x-2$ passes, and GetDecics also passes $h+2^{62}$, which the filter rejects.  The
-polynomials written out would be the same (PARI's field-discriminant test rejects $h+2^{62}$), but the counters would differ.  Such constant terms are far outside any
-search region.  A check of (H) on every polynomial would cost about half of the filter's time; a checked version of the two iterations with a fallback to GMP would
-cost the stock program about $1\%$ per exact test and is the change to propose to GetDecics, so that both programs stay identical.
+\paragraph{Passiflora and the exact test.}  Passiflora keeps the exact test as GetDecics has it (its patch changes only the test's conversions for a $32$-bit
+\code{long}), so that its output is the stock program's.  The filter rejects only polynomials that provably do not pass, and the exact test passes exactly the
+polynomials that pass, so the filter never removes one that the test would keep, whatever the polynomials (contract (C1)).  Up to v0.6.2 this held only where the
+unchecked steps stayed in range; outside, the filter could differ from the stock program by rejecting a polynomial that the unchecked test wrongly accepted.  That did
+not happen in the tests, but it can be constructed \stnum.  When $B_9=10/\cont(f')$ is even, the unchecked steps see the constant term $a_0$ only through $B_9^2a_0$,
+and $4\mid B_9^2$, so adding $2^{62}$ to $a_0$ leaves every wrapped value unchanged: $h=x^{10}+x^9-3x^8-2x^7+x^6-x^5-x^3+3x^2+2x-2$ passes, and GetDecics up to
+\code{638ca4e} also passes $h+2^{62}$, which the definition and the filter reject.  The checked test rejects it too.
 
 %======================================================================
 \section{The contract with the application}\label{sec:contract}
@@ -696,7 +696,7 @@ filter wrote $0$ and the exact test's own flag elsewhere; under (C1) that is the
 Every polynomial of the enumeration is monic (the enumeration sets the leading coefficient to $1$ once), and the filter and the exact test receive the same $S$.
 \end{proof}
 
-With Proposition~\ref{prop:poldisc}, these give (C1) under (H).
+With Proposition~\ref{prop:poldisc}, these give (C1).
 
 \paragraph{Safety} \stproved.  Overflow: the range proofs; the call counter is kept modulo $64$.  Bounds: every index is at most $n$ or the lane count, and the chains'
 indices stay in $0..11$ (Lemma~\ref{lem:lanes}).  Undefined values: padding lanes hold $x^{10}$; a flag that \code{chain\_general} does not set is set before it is read.
@@ -705,8 +705,7 @@ the conversions and shifts of (S2), (S3), which the start-up check tests.
 
 \paragraph{Further conditions.}  (A1) At most three primes in $S$ \stproved: GetDecics keeps $S$ in \code{int pSet[3]}, and so do the patch's copies; the program refuses a
 work unit with more primes right after it reads $S$, before any array is filled (tested with four and five primes; all $31$ work units have $|S|=2$).  Named
-assumptions: (A2) one thread: the filter keeps module state, and the application calls it only from the thread that runs the enumeration; (A3) hypothesis (H) of
-Proposition~\ref{prop:poldisc}.
+assumption: (A2) one thread: the filter keeps module state, and the application calls it only from the thread that runs the enumeration.
 
 %======================================================================
 \section{Evidence}\label{sec:evidence}
@@ -1142,13 +1141,12 @@ not another split.
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}p{0.12\textwidth}X@{}}
 \toprule
 claim & status & rests on \\ \midrule
-(C1) soundness & \stproved & Theorems A--D, Proposition~\ref{prop:poldisc}, the interface; assumes (H), compiler correctness, (S2), (S3) \\
+(C1) soundness & \stproved & Theorems A--D, Proposition~\ref{prop:poldisc}, the interface; assumes compiler correctness, (S2), (S3) \\
 (C2) safety & \stproved & range proofs, size limits, the masked-loop lemma; assumes (S2), (S3) (start-up check), the CPU's report of AVX2/FMA \\
 (C3) integration & \stproved{} \stnum & the glue proposition; $31$ units in both builds and through OpenCL and CUDA; assumes (A2) \\
 GPU filter & \stproved & Theorem E; assumes the device compiler and device correct (tested on the device at start-up), host and device code of one format (checked at start-up) \\ \midrule
 compiler correctness & \stassume & tiny-prime test, arithmetic checks with two GCC versions, oracle test, start-up check; docs/BUILDING.md names the checked compilers \\
 (S2), (S3) & \stassume & as above, on x86-64 with GCC~15.2 and~16.2; in every build the start-up check switches the filter off if the compiled loads or reductions disagree with exact values \\
-(H) & \stassume & the enumeration's search region (the GetDecics author's statement); no overflow on $733{,}855$ real candidates and shifts, largest value $2^{59.45}$ against $2^{63}$; none among the $14{,}846{,}153{,}955$ polynomials of the $31$ test work units \\
 (A2) & \stassume & no other thread of the program calls the filter \\
 \bottomrule
 \end{tabularx}
@@ -1159,7 +1157,6 @@ compiler correctness & \stassume & tiny-prime test, arithmetic checks with two G
 \item Where the filter first fails above its size limit.  The limit $8385$ is, up to the slack of the $18$ iterations, the best a step-by-step worst-case bound
   can give (Section~\ref{sec:limits}); the first failure for primes $\equiv1\pmod4$ lies in $(8385,15901]$.  Locating it needs an argument about correlated
   reductions for which no method is known.  The program is not affected: its primes are below $2^{13}$, and the guard keeps every chosen prime inside the limit.
-\item (H) is measured on real candidates (about $12$ times headroom) and checked on every polynomial of the $31$ test work units, not proved from the search bounds.
 \item The GPU filter was tested on the CPU and on one NVIDIA card; AMD, Intel and MUSA devices were not tested.  The program checks the filter on every device at
   start-up.
 \item The searches use $S=\{2,5\}$; other sets were tested on fewer polynomials.
@@ -1191,7 +1188,8 @@ against the computed ones; every citation of this paper in the repository \\
 \end{tabularx}
 \end{center}
 
-\paragraph{Versions measured.}  GetDecics at \code{638ca4e}.  Floating-point filter: CPU \code{327b04f}, GPU \code{718bab1}.  Montgomery CPU filter with $6+24$ primes
+\paragraph{Versions measured.}  GetDecics at \code{638ca4e}, except Table~\ref{tab:poldisc}: at \code{45da186}, its column \code{638ca4e} at
+\code{638ca4e}.  Floating-point filter: CPU \code{327b04f}, GPU \code{718bab1}.  Montgomery CPU filter with $6+24$ primes
 and scalar loads: \code{27d917f}; with vectorised loads and $24+6$ primes: \code{4094af4}.  The filter with $30+0$ primes compiles its loads and chains to the
 same instructions as the small stages of v0.4.0's filter (GCC~15.2, both builds) \stnum; Table~\ref{tab:speed} times it as committed in \code{ea99f08}, against
 \code{327b04f} and v0.4.0 in one series.  GPU kernel with $14$ primes: \code{e758190}; with the wider table:
@@ -1288,7 +1286,7 @@ the Windows timing runs, so a program that reports the offset should print it af
 
 {\small
 \begin{thebibliography}{9}
-\bibitem{gd} GetDecics, the NumberFields@home application, \url{https://github.com/drivere/get-decics-numberfields} (commit \code{638ca4e}).
+\bibitem{gd} GetDecics, the NumberFields@home application, \url{https://github.com/drivere/get-decics-numberfields} (commit \code{45da186}).
 \bibitem{cohen} H.~Cohen, \emph{A Course in Computational Algebraic Number Theory}, GTM 138, Springer, 1993.
 \bibitem{lang} S.~Lang, \emph{Algebra}, revised third edition, GTM 211, Springer, 2002.
 \end{thebibliography}}

@@ -5,7 +5,7 @@
 #   R=<this repository> W=<an empty work directory> bash repro.sh <part>...       exit status 1 if any output differs
 #
 # parts, in the order of the guide:
-#   sources   upstream sparse checkout at 638ca4e (only if $W/upstream is absent) + the repository's build/prepare-src.sh,
+#   sources   upstream sparse checkout at 45da186 (only if $W/upstream is absent) + the repository's build/prepare-src.sh,
 #             with the floating-point filter of commit 327b04f (the filter the guide is about)
 #   check     the source tree is as expected (commit, 31 work units, the shipped PARI untouched)
 #   build     recipe step 3: good filter, application objects, feeder, programs, stub OpenCL library
@@ -75,11 +75,11 @@ part_sources() {
   if [ -d "$W/upstream/.git" ]; then echo "sources: $W/upstream exists, not cloned again"; else
     git clone --filter=blob:none --no-checkout https://github.com/drivere/get-decics-numberfields upstream &&
     ( cd upstream && git sparse-checkout init --cone &&
-      git sparse-checkout set GetDecicsSrc Test Pari/pari-2.8-1711-ge5c317c && git checkout 638ca4e ) || { status=1; return; }
+      git sparse-checkout set GetDecicsSrc Test Pari/pari-2.8-1711-ge5c317c && git checkout 45da186 ) || { status=1; return; }
   fi
   # a checkout interrupted by the network leaves files missing: check before going on
   [ -f $W/upstream/Test/dataFiles/sf5_DS-14x11_Grp33043of705883.dat ] && [ -f $W/upstream/Pari/pari-2.8-1711-ge5c317c/Olinux-x86_64/libpari.a ] ||
-    { echo "sources: the checkout is incomplete (run 'git checkout -f 638ca4e' in $W/upstream again)"; status=1; return; }
+    { echo "sources: the checkout is incomplete (run 'git checkout -f 45da186' in $W/upstream again)"; status=1; return; }
   UPSTREAM=$W/upstream PASSIFLORA=$R OUT=$W/build_src bash $R/build/prepare-src.sh || status=1
   # The guide is about the floating-point filter of commit 327b04f.  The filter of later commits is integer-only, and the faults of
   # the guide do not touch it; so the filter sources are taken from that commit, and the transcripts stay those of the guide.

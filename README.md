@@ -44,10 +44,11 @@ arithmetic is exact for primes up to 8385; `pdf_init` refuses any prime outside 
 * All **31** upstream test work units give their reference outputs in both CPU builds (AVX2 and baseline); on an NVIDIA GPU
   (GTX 1650), all 31 through OpenCL and CUDA on Windows and through CUDA on Linux, with the programs of the release workflow.
 
-**Assumed.**  GetDecics' exact test runs its first two steps in 64-bit integers without overflow checks; Passiflora, like the stock
-program, relies on the search regions keeping them in range (no overflow among the 14.8 billion polynomials of the 31 test work units).
-The compiler must implement two integer conventions the Fortran standard leaves open (gfortran does); the program tests them at
-every start (below).
+**Assumed.**  The compiler must implement two integer conventions the Fortran standard leaves open (gfortran does); the program
+tests them at every start (below).  Nothing is assumed about the polynomials any more: GetDecics' exact test runs its first two steps
+in 64-bit integers, and since upstream commit `2f088ea` (in Passiflora from v0.7.0) it checks every one of them for overflow and
+redoes such a polynomial in multi-precision.  Up to v0.6.2 Passiflora, like the stock program, relied on the search regions keeping
+those steps in range.
 
 **At run time.**  The start-up checks guard the build, not the machine.  Integer instructions have no rounding modes, so a binary
 computes the same values on every processor of its architecture; what can be wrong is the code its compiler produced.  The filter's
@@ -67,7 +68,7 @@ time goes, are in the whitepaper, Section 9 "Performance".
 
 **[Latest release](https://github.com/k290/passsiflora/releases/latest).**  Releases from v0.4.0 on contain the integer filter described
 above; v0.1.0 to v0.3.0 ([alplix/passiflora](https://github.com/alplix/passiflora/releases)) contain the earlier floating-point filter.
-The number after the prefix is the version (`062` = v0.6.2).
+The number after the prefix is the version (`070` = v0.7.0).
 
 | starts with | what it is | for |
 |---|---|---|
@@ -120,18 +121,18 @@ What Passiflora changes in how the programs are built and run, compared with ups
 
 ## The repository
 
-Only code written for Passiflora is here; it is applied on top of the upstream GetDecics source (commit `638ca4e`).
+Only code written for Passiflora is here; it is applied on top of the upstream GetDecics source (commit `45da186`).
 
 | path | what it is |
 |---|---|
 | `src/` | Passiflora's sources, copied next to upstream's: the CPU pre-filter (`pdfilter.f90`), the GPU kernel (`nf_kernel.h`, `nf_kernel.cu`, `nf_port_*.h`), the GPU host code and back ends (`nf_gpu_common.cpp`, `nf_gpu_opencl.cpp`, `nf_gpu_cuda.cpp`, `nf_gpu_musa.cpp`, `nf_musa_dev.cu`) and the CPU-only stub (`nf_gpu_stub.cpp`). |
-| `patches/passiflora.patch` | the changes to four upstream files: `GetDecics.cpp`, `TgtMartinet.cpp`, `TgtMartinet.h` (the calls of the filter and the GPU mode) and `polDiscTest_cpu.cpp` (32-bit `long` support and comments). |
+| `patches/passiflora.patch` | the changes to four upstream files: `GetDecics.cpp`, `TgtMartinet.cpp`, `TgtMartinet.h` (the calls of the filter and the GPU mode) and `polDiscTest_cpu.cpp` (32-bit `long` support). |
 | `build/` | `prepare-src.sh` assembles a source tree (upstream + patch + `src/`); `test-suite-unix.sh` runs work units against their reference outputs; the `build-*.sh` scripts and `make-release.py` are the release builds, with the paths of the release machine. |
 | `docs/` | `whitepaper.tex`/`.pdf` (algorithms, proofs, evidence), `TECHNICAL.md` (a shorter technical overview), `CHANGES-FROM-GETDECICS.md` (what differs from upstream and why), `BUILDING.md` (how to build), `INSTALL.txt` (for users). |
 | `bench/` | micro-benchmarks of the filter (`bench_filter.f90`, `timing_probe.f90`). |
 | `pdfilter_Test/` | the test suite of the pre-filter and of GetDecics' exact test; see its [README](pdfilter_Test/README.md). |
 
-**Build.**  Check out upstream at `638ca4e` (step 1 of [docs/BUILDING.md](docs/BUILDING.md)), assemble a source tree, and compile it
+**Build.**  Check out upstream at `45da186` (step 1 of [docs/BUILDING.md](docs/BUILDING.md)), assemble a source tree, and compile it
 as BUILDING.md describes:
 
 ```bash

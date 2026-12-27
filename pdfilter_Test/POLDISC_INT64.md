@@ -1,5 +1,10 @@
 # The int64 steps of upstream's exact test
 
+**Status: resolved upstream.**  Upstream commit `2f088ea` (pull request #8, merged on 20 December 2026) checks every int64 step of
+the first two iterations for overflow and redoes such a polynomial in multi-precision.  Passiflora is built from upstream `45da186`,
+which contains it, since v0.7.0, so hypothesis (H) is no longer needed.  The rest of this note is the record of what was in place up to
+v0.6.2 and of the options that were compared.
+
 Upstream's `polDiscTest_cpu` runs the first two sub-resultant iterations on f and f′ in int64 machine integers, then switches to GMP.
 It never checks that those products and differences fit.  The search regions keep them small: the largest value seen on real
 candidates is 2^59.45, against a limit of 2^63.  The author of GetDecics has said that the real work units stay inside.  The
@@ -8,13 +13,14 @@ whitepaper names this condition hypothesis (H).
 Passiflora relies on it, as the stock program does.  This note says what is in place so that nobody forgets that, why it matters,
 and which other options were measured.
 
-## What is in place
+## What was in place (up to v0.6.2)
 
-* **The source says it** where a reader needs it.  There is a comment above upstream's first int64 iteration in
-  `polDiscTest_cpu.cpp`, added through the patch, and a comment at both calls of the pre-filter (`testPolys`, `nfGpuFlushBatch` in
-  `TgtMartinet.cpp`).
-* **The documents say it.**  The whitepaper names the assumption in Section 1 ("One assumption about the data") as well as in
-  Section 6 ("What the exact test of GetDecics computes"), the contract and the ledger.  `docs/TECHNICAL.md` has a short subsection on it.
+* **The source said it** where a reader needs it: a comment above upstream's first int64 iteration in `polDiscTest_cpu.cpp`,
+  added through the patch, and a comment at both calls of the pre-filter (`testPolys`, `nfGpuFlushBatch` in `TgtMartinet.cpp`).
+  From v0.7.0 those comments say that the steps are checked.
+* **The documents said it**: the whitepaper in Section 1 ("Introduction"), in Section 6 ("What the exact test of GetDecics computes"),
+  the contract and the ledger, and `docs/TECHNICAL.md` in a short subsection.  From v0.7.0 they describe the checked test, and Section 6
+  keeps the measurements of the unchecked one ("Earlier versions").
 * **`-fwrapv`** for `polDiscTest_cpu.cpp` in every build, and in `poldisc_checks.sh`.  An overflow is then defined behaviour: it
   wraps modulo 2^64, as it does in practice anyway.  It is a compile flag, not code, and it changed no flag on 319,488 polynomials,
   143,411 of which overflow.
@@ -38,7 +44,7 @@ Outside the int64 range upstream's verdict can be wrong in either direction.
   `rej-up-ovf`).
 
 **Evidence that the real work units stay inside:**
-* No overflow on 733,855 real candidates and shifts (whitepaper, Table 1, "The compiled `polDiscTest_cpu` of GetDecics against the definition").
+* No overflow on 733,855 real candidates and shifts (whitepaper, Table 1, "The compiled `polDiscTest_cpu` of GetDecics (`45da186` with the patch) against the definition").
 * With a temporary copy of the application that checked every polynomial (built outside the repository), none of the
   14,846,153,955 polynomials of the 31 test work units overflows, and all 31 gave their truth files.
 

@@ -1,7 +1,7 @@
 # How Passiflora differs from GetDecics
 
 Passiflora is applied on top of Eric Driver's GetDecics ([drivere/get-decics-numberfields](https://github.com/drivere/get-decics-numberfields),
-commit `638ca4e`). This document lists what Passiflora changes in how the programs compute, are built, are packaged and run, why
+commit `45da186`, which includes the overflow checks of the exact test). This document lists what Passiflora changes in how the programs compute, are built, are packaged and run, why
 each change was made, and how it fits BOINC's conventions. Each entry names the release that introduced it. The mathematics and its proofs are in [whitepaper.pdf](whitepaper.pdf); [TECHNICAL.md](TECHNICAL.md)
 is the technical overview.
 

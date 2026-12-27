@@ -14,7 +14,7 @@ git clone --filter=blob:none --no-checkout https://github.com/drivere/get-decics
 cd upstream
 git sparse-checkout init --cone
 git sparse-checkout set GetDecicsSrc Test Pari/pari-2.8-1711-ge5c317c
-git checkout 638ca4e                        # the commit Passiflora was built from
+git checkout 45da186                        # the commit Passiflora is built from
 patch -p1 < ../passiflora/patches/passiflora.patch   # changes TgtMartinet.cpp/.h, GetDecics.cpp and polDiscTest_cpu.cpp
 cp ../passiflora/src/* GetDecicsSrc/
 ```
