@@ -15,7 +15,7 @@ cd upstream
 git sparse-checkout init --cone
 git sparse-checkout set GetDecicsSrc Test Pari/pari-2.8-1711-ge5c317c
 git checkout 45da186                        # the commit Passiflora is built from
-patch -p1 < ../passiflora/patches/passiflora.patch   # changes TgtMartinet.cpp/.h, GetDecics.cpp and polDiscTest_cpu.cpp
+patch -p1 < ../passiflora/patches/passiflora.patch   # changes TgtMartinet.cpp/.h and GetDecics.cpp
 cp ../passiflora/src/* GetDecicsSrc/
 ```
 
@@ -90,9 +90,9 @@ than `MAX_GLIBC` (default 2.29); v0.6.1 and older were built on Ubuntu 22.04 and
 
 * **Linux aarch64:** `build/build-linux-aarch64.sh`, run natively on an Ubuntu 20.04 arm64 machine or VM with GCC 11 (as
   for x86-64: the OpenCL program then needs glibc 2.29+).
-* **Linux armhf:** `build/build-linux-cpu-generic.sh` in an Ubuntu 22.04 armhf system
-  (natively or emulated). Ubuntu's BOINC libraries are empty archives on armhf: build them first with
-  `build/build-boinc-libs.sh`.
+* **32-bit systems:** not supported. The build stops at `TgtMartinet.h` with an error: on a 32-bit system upstream's
+  code would cut 64-bit values to 32 bits where it hands them to GMP and to PARI, and lose fields. The comment above the
+  check says what a 32-bit build would need. The armhf package was dropped for this reason after v0.7.0.
 * **macOS:** `build/build-macos.sh` (Xcode tools, Homebrew gcc + gmp, BOINC's libraries, PARI built in place), run natively
   on an Apple-silicon or an Intel Mac; it builds for that machine's architecture (on Intel with the AVX2 and baseline filters,
   as on Linux). The release joins the two programs into one universal program:
@@ -125,10 +125,10 @@ library for `OpenCL.dll` with `dlltool -d OpenCL.def -l libOpenCL.a`). Each scri
 ## 6. Releases
 
 `.github/workflows/release.yml` builds the release: pushing a tag `vX.Y.Z` runs the scripts above on GitHub's runners
-(Linux x86-64 in an Ubuntu 20.04 container, Windows with MSYS2, Linux aarch64 natively in an Ubuntu 20.04 container, armhf in
-an emulated Ubuntu 22.04 container, macOS on Apple silicon and on Intel, Android cross-compiled on x86-64 and tested on an arm64
+(Linux x86-64 in an Ubuntu 20.04 container, Windows with MSYS2, Linux aarch64 natively in an Ubuntu 20.04 container, macOS on
+Apple silicon and on Intel, Android cross-compiled on x86-64 and tested on an arm64
 runner in Termux's Docker image, FreeBSD in a VM, MUSA in Moore Threads' container), runs the CPU programs on the work units
-(all 31; two small ones on emulated armhf), joins the two macOS programs into one universal program (each half byte
+(all 31), joins the two macOS programs into one universal program (each half byte
 for byte the one tested on its own runner), packages everything with `build/make-release.py` (version from the tag) and
 makes a **draft** release. The gfortran for Android is kept in the runners' cache (rebuilt, about 15 minutes, when
 `0-gfortran.sh` changes). One thing it does not do: test the GPU programs (the runners have no graphics card). Test the

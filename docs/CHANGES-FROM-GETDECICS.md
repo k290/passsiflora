@@ -102,7 +102,8 @@ through PTX; nothing of CUDA is linked. Upstream's nvcc build links the CUDA run
 **More platforms** (v0.3: Linux ARM64, macOS on Apple silicon, RISC-V, PowerPC, IBM Z, armhf, Android, FreeBSD; v0.5.1: one
 universal macOS program for Intel and Apple silicon, built for macOS 11; v0.5.2: Android built by the release workflow with a gfortran
 for Android built from GNU's sources; after v0.6.0: macOS built for macOS 15, the oldest macOS the release workflow tests, and no more RISC-V, PowerPC or IBM Z
-packages). *Why:* anonymous platform exists for platforms a project does not serve.
+packages; after v0.7.0: no more armhf package, and a 32-bit build stops with an error, because upstream's code would cut 64-bit
+values to 32 bits there, see `TgtMartinet.h`). *Why:* anonymous platform exists for platforms a project does not serve.
 
 **The release workflow** (v0.4). Pushing a version tag builds every package on GitHub's runners, runs the CPU programs on the 31
 upstream work units and makes a draft release.

@@ -6,8 +6,7 @@
 #   S=2,11 ...                                                                        another set S (one to three primes; the cand and
 #                                                                                     hits files, polynomials of S = {2,5}, are not used)
 # polDiscTest_cpu.cpp is compiled with -fwrapv, as the application compiles it.
-# UPSTREAM is upstream's source directory, with the patch applied (the patch changes only polDiscTest_cpu.cpp's conversions for a
-# 32-bit long, which do not matter on 64-bit Linux), CAND a file of
+# UPSTREAM is upstream's source directory, with or without the patch (the patch does not change polDiscTest_cpu.cpp), CAND a file of
 # captured candidates and HITS a file of results, one polynomial per line, leading coefficient first (Appendix "Reproducing the
 # tables").  Environment: OUT (default poldisc_build), JOBS (default: the number of CPUs), PARI as for build-linux.sh.
 # Exit status 1 if upstream and the definition disagree on a polynomial where upstream's int64 steps do not overflow, or the filter

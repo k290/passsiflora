@@ -79,7 +79,7 @@ The number after the prefix is the version (`070` = v0.7.0).
 | `GPU-MUSA_` | the Moore Threads app (a CPU task to BOINC; one task per card also uses the card) | Moore Threads cards, Linux x86-64 |
 
 Systems: Windows x86-64; Linux x86-64 (CPU fully static; GPU needs glibc 2.29+, MUSA 2.34+); Linux aarch64; Android aarch64 (Android 10+; NumberFields'
-Android app); FreeBSD 14+ x86-64; Linux armhf; macOS 15+ on Intel and Apple silicon (one
+Android app); FreeBSD 14+ x86-64; macOS 15+ on Intel and Apple silicon (one
 universal program, CPU only).  Install steps are in `INSTALL.txt`, attached to every release; each package has a `README.txt`.
 
 ## Running the programs
@@ -126,7 +126,7 @@ Only code written for Passiflora is here; it is applied on top of the upstream G
 | path | what it is |
 |---|---|
 | `src/` | Passiflora's sources, copied next to upstream's: the CPU pre-filter (`pdfilter.f90`), the GPU kernel (`nf_kernel.h`, `nf_kernel.cu`, `nf_port_*.h`), the GPU host code and back ends (`nf_gpu_common.cpp`, `nf_gpu_opencl.cpp`, `nf_gpu_cuda.cpp`, `nf_gpu_musa.cpp`, `nf_musa_dev.cu`) and the CPU-only stub (`nf_gpu_stub.cpp`). |
-| `patches/passiflora.patch` | the changes to four upstream files: `GetDecics.cpp`, `TgtMartinet.cpp`, `TgtMartinet.h` (the calls of the filter and the GPU mode) and `polDiscTest_cpu.cpp` (32-bit `long` support). |
+| `patches/passiflora.patch` | the changes to three upstream files: `GetDecics.cpp`, `TgtMartinet.cpp` and `TgtMartinet.h` (the calls of the filter and the GPU mode, and a check that stops a 32-bit build: the comment above it in `TgtMartinet.h` says why and what a 32-bit build would need). |
 | `build/` | `prepare-src.sh` assembles a source tree (upstream + patch + `src/`); `test-suite-unix.sh` runs work units against their reference outputs; the `build-*.sh` scripts and `make-release.py` are the release builds, with the paths of the release machine. |
 | `docs/` | `whitepaper.tex`/`.pdf` (algorithms, proofs, evidence), `TECHNICAL.md` (a shorter technical overview), `CHANGES-FROM-GETDECICS.md` (what differs from upstream and why), `BUILDING.md` (how to build), `INSTALL.txt` (for users). |
 | `bench/` | micro-benchmarks of the filter (`bench_filter.f90`, `timing_probe.f90`). |

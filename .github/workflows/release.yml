@@ -175,40 +175,6 @@ jobs:
           path: out/
           retention-days: 7
 
-  linux-emulated:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [armhf]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - name: Upstream source
-        run: |
-          bash build/fetch-upstream.sh up
-          UPSTREAM=$PWD/up OUT=$PWD/bs bash build/prepare-src.sh
-          mkdir -p pk && cp -r bs/GetDecicsSrc pk/src && cp -r up/Pari/pari-2.8-1711-ge5c317c pk/pari
-          rm -rf pk/pari/O*   # upstream commits a prebuilt x86-64 PARI
-      - name: Build and test in an emulated Ubuntu 22.04
-        run: |
-          docker run --rm --platform linux/arm/v7 -v "$PWD":/w -w /w -e HOME=/w -e QUICK_WUS ubuntu:22.04 bash -c '
-            set -e
-            apt-get update -qq
-            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq build-essential gfortran libgmp-dev libboinc-app-dev bison perl python3 git ca-certificates > /dev/null
-            # Ubuntu 22.04 ships empty BOINC libraries on armhf: build them from source there
-            if ! nm /usr/lib/$(gcc -dumpmachine)/libboinc_api.a 2>/dev/null | grep -q " T boinc_init"; then bash build/build-boinc-libs.sh; fi
-            bash build/build-linux-cpu-generic.sh
-            bash build/test-suite-unix.sh /w/pk/src/GetDecics_cpu /w/up/Test/dataFiles 2 $QUICK_WUS | tee /w/suite.txt'
-          grep -q 'SUMMARY: MATCH 2  DIFF 0' suite.txt
-          mkdir -p out && cp pk/src/GetDecics_cpu out/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bin-linux-${{ matrix.arch }}
-          path: out/
-          retention-days: 7
-
   # macOS: each architecture is built and tested natively on its own runner; macos-universal then joins the two.
   macos:
     strategy:
@@ -473,7 +439,7 @@ jobs:
           exit $bad
 
   package:
-    needs: [linux-x86-64, windows-x86-64, linux-aarch64, linux-emulated, macos-universal, android-test, freebsd-x86-64, musa, linux-bare-start]
+    needs: [linux-x86-64, windows-x86-64, linux-aarch64, macos-universal, android-test, freebsd-x86-64, musa, linux-bare-start]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
@@ -499,7 +465,6 @@ jobs:
                  PASSIFLORA_WIN_CPU=$b/bin-windows-x86-64/GetDecics_cpu.exe PASSIFLORA_WIN_GPU=$b/bin-windows-x86-64/GetDecics_gpu.exe \
                  PASSIFLORA_WIN_CUDA=$b/bin-windows-x86-64/GetDecics_cuda.exe \
                  PASSIFLORA_A64_CPU=$b/bin-linux-aarch64/GetDecics_cpu PASSIFLORA_A64_GPU=$b/bin-linux-aarch64/GetDecics_gpu \
-                 PASSIFLORA_ARM32_CPU=$b/bin-linux-armhf/GetDecics_cpu \
                  PASSIFLORA_MAC_CPU=$b/bin-macos-universal/GetDecics_cpu PASSIFLORA_ANDROID_CPU=$b/bin-android-aarch64/GetDecics_cpu PASSIFLORA_FBSD_CPU=$b/bin-freebsd-x86-64/GetDecics_cpu
           python3 build/make-release.py
           cp docs/INSTALL.txt dist/

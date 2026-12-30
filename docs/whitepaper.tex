@@ -588,7 +588,7 @@ to $1$ exactly when $f$ passes.
 Every \code{int64} product and difference of the first two iterations is computed with an overflow check (\code{\_\_builtin\_mul\_overflow},
 \code{\_\_builtin\_sub\_overflow}).  If one in the derivative or the first iteration overflows, the code recomputes both in GMP from the coefficients of $f$; if
 one in the second iteration overflows, it drops that iteration, which works on copies, and continues in GMP from the values of the first.  So every value the
-computation uses has its mathematical value; the conversions to GMP are exact (where a \code{long} has $32$ bits, through the two halves of the value), and the
+computation uses has its mathematical value; the conversions to GMP are exact (Passiflora builds only where PARI's \code{long} has $64$ bits; on Windows, where a C \code{long} has $32$, upstream converts with \code{mpz\_set\_int64}), and the
 computation is one over $\Z$.
 \emph{Initialisation:} $\lc(f')=10$, so $\cont(f')$ divides $10$; the coefficients of the odd powers of $f'$ are even, so $2\mid\cont(f')$ exactly when the even-power
 coefficients are even, which the code tests, and it tests $5$ likewise; it divides $B$ by $\cont(f')$, and $\cont(f)=1$.

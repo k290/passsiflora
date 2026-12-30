@@ -8,8 +8,8 @@
 #   GPU-CUDA_        the CUDA GPU app only (NVIDIA)
 #   CPU-GPU-CUDA_    CPU + CUDA in one package
 #   GPU-MUSA_        the Moore Threads (MUSA) app: a CPU app to BOINC that also uses the card (one task per card)
-# Systems: windows_x86-64, linux_x86-64, linux_aarch64, macos_universal, android_aarch64, freebsd_x86-64, linux_armhf.
-# Set PASSIFLORA_<WIN|LIN|A64|MAC|ANDROID|FBSD|ARM32>_<CPU|GPU|CUDA|MUSA> to the executables (a package is skipped if one is missing);
+# Systems: windows_x86-64, linux_x86-64, linux_aarch64, macos_universal, android_aarch64, freebsd_x86-64.
+# Set PASSIFLORA_<WIN|LIN|A64|MAC|ANDROID|FBSD>_<CPU|GPU|CUDA|MUSA> to the executables (a package is skipped if one is missing);
 # PASSIFLORA_LIN_MUSA is a directory holding GetDecics_musa, libnf_musa.so and libmusart.so.4.
 # The version is the tag on the checked-out commit (v0.4.0 -> 0.4.0, packages named ..._040_...); PASSIFLORA_VERSION=0.4.0
 # overrides it, e.g. to package before tagging.
@@ -60,9 +60,6 @@ SYSTEMS = (
          datadir="/var/lib/boinc-client/projects/numberfields.asu.edu_NumberFields"),
     dict(key="A64", osname="linux_aarch64", platforms=["aarch64-unknown-linux-gnu"], system="Linux aarch64", windows=False,
          exe="GetDecics_passiflora_%s%s_aarch64-unknown-linux-gnu", kinds=["CPU", "GPU", "CPU-GPU"],
-         datadir="/var/lib/boinc-client/projects/numberfields.asu.edu_NumberFields"),
-    dict(key="ARM32", osname="linux_armhf", platforms=["arm-unknown-linux-gnueabihf"], system="Linux ARM 32-bit (armhf)",
-         windows=False, exe="GetDecics_passiflora_%s%s_arm-unknown-linux-gnueabihf", kinds=["CPU"],
          datadir="/var/lib/boinc-client/projects/numberfields.asu.edu_NumberFields"),
     dict(key="ANDROID", osname="android_aarch64", platforms=["aarch64-android-linux-gnu"], system="Android 64-bit ARM", windows=False,
          exe="GetDecics_passiflora_%s%s_aarch64-android-linux-gnu", kinds=["CPU"], android=True,

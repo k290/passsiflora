@@ -1,6 +1,6 @@
 diff -U0 -r a/GetDecicsSrc/GetDecics.cpp b/GetDecicsSrc/GetDecics.cpp
---- a/GetDecicsSrc/GetDecics.cpp	2026-12-27 08:30:47.751892900 +0200
-+++ b/GetDecicsSrc/GetDecics.cpp	2026-12-27 08:31:05.739179400 +0200
+--- a/GetDecicsSrc/GetDecics.cpp	2026-12-30 11:40:20.251723800 +0200
++++ b/GetDecicsSrc/GetDecics.cpp	2026-12-30 11:40:20.643640400 +0200
 @@ -102,0 +103,3 @@
 +extern int nfArgc;
 +extern char **nfArgv;
@@ -9,8 +9,8 @@ diff -U0 -r a/GetDecicsSrc/GetDecics.cpp b/GetDecicsSrc/GetDecics.cpp
 +
 +  nfArgc = argc;  nfArgv = argv;
 diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
---- a/GetDecicsSrc/TgtMartinet.cpp	2026-12-27 08:30:47.894574800 +0200
-+++ b/GetDecicsSrc/TgtMartinet.cpp	2026-12-27 08:34:00.100677600 +0200
+--- a/GetDecicsSrc/TgtMartinet.cpp	2026-12-30 11:40:20.411486600 +0200
++++ b/GetDecicsSrc/TgtMartinet.cpp	2026-12-30 11:40:20.755588500 +0200
 @@ -20,0 +21,6 @@
 +#include "nf_gpu.h"
 +#include <vector>
@@ -498,9 +498,32 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.cpp b/GetDecicsSrc/TgtMartinet.cpp
 +    free(exact);
 +    }
 diff -U0 -r a/GetDecicsSrc/TgtMartinet.h b/GetDecicsSrc/TgtMartinet.h
---- a/GetDecicsSrc/TgtMartinet.h	2026-12-27 08:30:47.962747100 +0200
-+++ b/GetDecicsSrc/TgtMartinet.h	2026-12-27 08:31:05.780939600 +0200
-@@ -23,0 +24,12 @@
+--- a/GetDecicsSrc/TgtMartinet.h	2026-12-30 11:40:20.496426400 +0200
++++ b/GetDecicsSrc/TgtMartinet.h	2026-12-30 11:40:20.844604200 +0200
+@@ -8,0 +9,22 @@
++// Passiflora needs a 64-bit build (64-bit Windows included: PARI's long has 64 bits there).  On a 32-bit system two
++// steps of the upstream code would silently cut 64-bit values to 32 bits, so this check stops the build there.
++// Passiflora dropped its 32-bit ARM (armhf) package for this reason after v0.7.0.
++//  1. polDiscTest_cpu.cpp hands its int64 values to GMP with mpz_set_si (the MPZ_SET_I64 macro), which takes a C
++//     long.  Only a MinGW build uses mpz_set_int64 instead, and that one assumes 64-bit GMP limbs.  Built for
++//     32-bit Linux, upstream 45da186 rejects 38 of the 83 fields of its own test units (Test/dataFiles/*.truth).
++//  2. TgtMartinet.cpp hands each polynomial that passes that test to PARI with stoi(polBuf[...]) (and
++//     stoi(polBufPrev[...])), which takes a PARI long: 32 bits there.  A coefficient of 2^31 or more is cut, so
++//     PARI checks, and would print, a different polynomial.  A field's guaranteed polynomial can have such a
++//     coefficient only once a search's Ca1 passes about 710.  No test unit has one, so the test units cannot show it.
++// To build for 32 bits anyway:
++//  1. In polDiscTest_cpu.cpp, where a long has 32 bits, define MPZ_SET_I64 as a function that builds the value from
++//     its two 32-bit halves: mpz_set_ui of the high half, mpz_mul_2exp by 32, mpz_add_ui of the low half, then
++//     mpz_neg if the value is negative.  The patch of Passiflora v0.7.0 did this (NF_LONG32).
++//  2. In TgtMartinet.cpp, replace each stoi(c) of a coefficient c by uu32toi(|c| >> 32, |c| & 0xFFFFFFFF), negated
++//     with negi when c < 0: PARI's uu32toi(a, b) gives 2^32 a + b whatever the size of a long.
++//  3. Compile with -Wconversion and check that no conversion from a 64-bit type to a 32-bit one is left; then run
++//     polynomials with coefficients of 2^31 or more through both steps and compare with a 64-bit build.
++#if BITS_IN_LONG < 64
++#  error "Passiflora needs a 64-bit build: see the comment above this line in TgtMartinet.h"
++#endif
++
+@@ -23,0 +46,12 @@
 +// pdfilter.f90 is built once per instruction-set level on x86-64 (AVX2+FMA and
 +// baseline SSE2) and picked at run time; elsewhere there is a single build.
 +#if defined(__x86_64__) || defined(_M_X64)
@@ -513,32 +536,3 @@ diff -U0 -r a/GetDecicsSrc/TgtMartinet.h b/GetDecicsSrc/TgtMartinet.h
 +extern "C" void pdf_init(int, const int*);
 +extern "C" void pdf_filter(const long long*, int, signed char*);
 +#endif
-diff -U0 -r a/GetDecicsSrc/polDiscTest_cpu.cpp b/GetDecicsSrc/polDiscTest_cpu.cpp
---- a/GetDecicsSrc/polDiscTest_cpu.cpp	2026-12-27 08:30:48.030892200 +0200
-+++ b/GetDecicsSrc/polDiscTest_cpu.cpp	2026-12-27 08:31:05.919792200 +0200
-@@ -8,0 +9,6 @@
-+#include <limits.h>
-+
-+// Where a C long is only 32 bits (32-bit ARM, ...) mpz_set_si cannot take the 64-bit coefficients: use mpz_set_int64.
-+#if !defined(MINGW) && (ULONG_MAX == 0xFFFFFFFFUL)
-+#define NF_LONG32
-+#endif
-@@ -44 +50 @@
--#ifndef MINGW
-+#if !defined(MINGW) && !defined(NF_LONG32)
-@@ -62 +68 @@
--#ifdef MINGW
-+#if defined(MINGW) || defined(NF_LONG32)
-@@ -825,0 +832,12 @@
-+}
-+#endif
-+
-+#ifdef NF_LONG32
-+// longs (and the GMP limbs) are 32 bits: build the 64-bit value from two halves.
-+inline void mpz_set_int64(mpz_t mpA, int64_t A)
-+{
-+  uint64_t u = (A<0) ? (uint64_t)0 - (uint64_t)A : (uint64_t)A;
-+  mpz_set_ui(mpA, (unsigned long)(u >> 32));
-+  mpz_mul_2exp(mpA, mpA, 32);
-+  mpz_add_ui(mpA, mpA, (unsigned long)(u & 0xFFFFFFFFULL));
-+  if(A<0) mpz_neg(mpA, mpA);
