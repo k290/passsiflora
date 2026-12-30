@@ -52,4 +52,6 @@ x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetD
   GetDecics.o TgtMartinet.o polDiscTest_cpu.o nf_gpu_stub.o pdfilter_v3.o pdfilter_base.o $LIBS $SYS
 $STRIP $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 ls -la $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
+# every imported Windows function must exist on Windows Vista (build/windows-imports.txt)
+bash "$(dirname "$0")/check-windows-imports.sh" $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 echo WINGPU_OK

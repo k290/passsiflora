@@ -122,6 +122,14 @@ BOINC's `lib/Makefile.mingw`; `build/build-windows-gpu.sh` builds the CPU, OpenC
 library for `OpenCL.dll` with `dlltool -d OpenCL.def -l libOpenCL.a`). Each script takes its paths from the environment
 (see its header); the defaults are the original author's machine.
 
+The Windows programs must start on Windows Vista SP2 (x64), the oldest Windows a volunteer is known to run them on. Both
+Windows build scripts end with `build/check-windows-imports.sh`, which fails if a program imports a Windows function not
+listed in `build/windows-imports.txt`; Windows refuses to start a program that imports a function it lacks
+(`STATUS_ENTRYPOINT_NOT_FOUND`). MSYS2's winpthreads 14.0.0.r777 (December 2026) imports two Windows 7 functions
+(`GetProcessGroupAffinity`, `GetThreadGroupAffinity`), so v0.7.0 did not start on Vista; the release workflow installs
+winpthreads 14.0.0.r426 instead, the version v0.6.2 was built with. If the check fails after an MSYS2 update, look up each
+new function's minimum Windows version before adding it to the list.
+
 ## 6. Releases
 
 `.github/workflows/release.yml` builds the release: pushing a tag `vX.Y.Z` runs the scripts above on GitHub's runners

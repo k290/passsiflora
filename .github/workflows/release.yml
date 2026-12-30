@@ -106,6 +106,16 @@ jobs:
             git make patch bison perl diffutils
             mingw-w64-x86_64-gcc mingw-w64-x86_64-gcc-fortran mingw-w64-x86_64-gmp
             mingw-w64-x86_64-opencl-headers mingw-w64-x86_64-python
+      # MSYS2's winpthreads 14.0.0.r777 (December 2026) imports GetProcessGroupAffinity and GetThreadGroupAffinity, which
+      # Windows Vista lacks, so v0.7.0 did not start on Vista.  r426 is the version v0.6.2 was built with; the build's
+      # import check (build/check-windows-imports.sh) fails if anything else needs a newer Windows.
+      - name: Pin winpthreads to 14.0.0.r426 (Windows Vista)
+        run: |
+          set -e
+          R=https://repo.msys2.org/mingw/mingw64
+          V=14.0.0.r426.g4564ee4b5-2
+          pacman -U --noconfirm $R/mingw-w64-x86_64-libwinpthread-$V-any.pkg.tar.zst $R/mingw-w64-x86_64-winpthreads-$V-any.pkg.tar.zst
+          pacman -Q mingw-w64-x86_64-libwinpthread mingw-w64-x86_64-winpthreads mingw-w64-x86_64-crt mingw-w64-x86_64-gcc
       - uses: actions/download-artifact@v4
         with:
           name: cuda-fatbin

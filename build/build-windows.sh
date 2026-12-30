@@ -20,4 +20,6 @@ x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetD
   -L$B/lib -L$B/api -L$WP/Omingw-x86_64 -L$G/lib -lboinc_api -lboinc -l:libpari.a -l:libgmp.a \
   -l:libgfortran.a -l:libquadmath.a -lpsapi -luserenv -lws2_32 -lwinmm -lshlwapi -lole32 -lwbemuuid -loleaut32 -lpthread
 ls -la $OUT/GetDecics_fast.exe
+# every imported Windows function must exist on Windows Vista (build/windows-imports.txt)
+bash "$(dirname "$0")/check-windows-imports.sh" $OUT/GetDecics_fast.exe
 echo WINBUILD_OK
