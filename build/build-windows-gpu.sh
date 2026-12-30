@@ -6,6 +6,7 @@
 #   CLINC   a directory holding the OpenCL headers CL/ (unset: /usr/include/CL is copied)
 #   WORK    the build directory;  DLLTOOL, STRIP, PYTHON   the tools (MSYS2 has no prefixed dlltool and strip)
 set -e
+HERE=$(cd "$(dirname "$0")" && pwd)   # this script's folder (the script changes directory below)
 WP=${WP:-/mnt/c/Users/Alp/AppData/Local/Temp/nfw/wpari}
 B=${B:-/root/boincsrc/boinc}
 G=${G:-/root/nf/wgmp}
@@ -53,5 +54,5 @@ x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetD
 $STRIP $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 ls -la $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 # every imported Windows function must exist on Windows Vista (build/windows-imports.txt)
-bash "$(dirname "$0")/check-windows-imports.sh" $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
+bash "$HERE/check-windows-imports.sh" $OUT/GetDecics_gpu.exe $OUT/GetDecics_cuda.exe $OUT/GetDecics_cpu.exe
 echo WINGPU_OK

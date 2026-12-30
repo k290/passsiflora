@@ -1,4 +1,5 @@
 set -e
+HERE=$(cd "$(dirname "$0")" && pwd)   # this script's folder (the script changes directory below)
 WP=/mnt/c/Users/Alp/AppData/Local/Temp/nfw/wpari
 B=/root/boincsrc/boinc
 G=/root/nf/wgmp
@@ -21,5 +22,5 @@ x86_64-w64-mingw32-g++ -O3 -static -static-libgcc -static-libstdc++ -o $OUT/GetD
   -l:libgfortran.a -l:libquadmath.a -lpsapi -luserenv -lws2_32 -lwinmm -lshlwapi -lole32 -lwbemuuid -loleaut32 -lpthread
 ls -la $OUT/GetDecics_fast.exe
 # every imported Windows function must exist on Windows Vista (build/windows-imports.txt)
-bash "$(dirname "$0")/check-windows-imports.sh" $OUT/GetDecics_fast.exe
+bash "$HERE/check-windows-imports.sh" $OUT/GetDecics_fast.exe
 echo WINBUILD_OK
