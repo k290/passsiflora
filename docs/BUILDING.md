@@ -92,7 +92,7 @@ than `MAX_GLIBC` (default 2.29); v0.6.1 and older were built on Ubuntu 22.04 and
   for x86-64: the OpenCL program then needs glibc 2.29+).
 * **32-bit systems:** not supported. The build stops at `TgtMartinet.h` with an error: on a 32-bit system upstream's
   code would cut 64-bit values to 32 bits where it hands them to GMP and to PARI, and lose fields. The comment above the
-  check says what a 32-bit build would need. The armhf package was dropped for this reason after v0.7.0.
+  check says what a 32-bit build would need. The armhf package was dropped for this reason in v0.7.1.
 * **macOS:** `build/build-macos.sh` (Xcode tools, Homebrew gcc + gmp, BOINC's libraries, PARI built in place), run natively
   on an Apple-silicon or an Intel Mac; it builds for that machine's architecture (on Intel with the AVX2 and baseline filters,
   as on Linux). The release joins the two programs into one universal program:
