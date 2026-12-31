@@ -24,7 +24,7 @@ jobs:
   cuda-kernel:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: CUDA 12.9 compiler
         run: |
           wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
@@ -33,7 +33,7 @@ jobs:
           sudo apt-get install -y -qq cuda-nvcc-12-9 cuda-cudart-dev-12-9 > /dev/null
       - name: Kernel
         run: NVCC=/usr/local/cuda-12.9/bin/nvcc OUT=$RUNNER_TEMP bash build/build-cuda-kernel.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: cuda-fatbin
           path: ${{ runner.temp }}/nf_cuda_fatbin.h
@@ -58,11 +58,11 @@ jobs:
           for t in gcc g++ gfortran cpp; do ln -sf /usr/bin/$t-11 /usr/local/bin/$t; done
           ln -sf gcc /usr/local/bin/cc && ln -sf g++ /usr/local/bin/c++
           gcc --version | sed -n 1p && gfortran --version | sed -n 1p && ldd --version | sed -n 1p
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # Ubuntu 20.04's libboinc-app-dev has only shared libraries: BOINC 7.20.7's, built here, as on the other systems
       - name: BOINC libraries
         run: PREFIX=/root/boinc bash build/build-boinc-libs.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: cuda-fatbin
           path: fatbin
@@ -81,7 +81,7 @@ jobs:
         run: |
           bash build/test-suite-unix.sh /root/pkb/GetDecics_cpu /root/upstream/Test/dataFiles $(nproc) | tee suite.txt
           grep -q 'SUMMARY: MATCH 31  DIFF 0' suite.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-linux-x86-64
           path: |
@@ -97,7 +97,7 @@ jobs:
       run:
         shell: msys2 {0}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
@@ -116,7 +116,7 @@ jobs:
           V=14.0.0.r426.g4564ee4b5-2
           pacman -U --noconfirm $R/mingw-w64-x86_64-libwinpthread-$V-any.pkg.tar.zst $R/mingw-w64-x86_64-winpthreads-$V-any.pkg.tar.zst
           pacman -Q mingw-w64-x86_64-libwinpthread mingw-w64-x86_64-winpthreads mingw-w64-x86_64-crt mingw-w64-x86_64-gcc
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: cuda-fatbin
           path: fatbin
@@ -140,7 +140,7 @@ jobs:
           set -e
           bash build/test-suite-unix.sh $PWD/bin/GetDecics_cpu.exe $PWD/upstream/Test/dataFiles $(nproc) | tee suite.txt
           grep -q 'SUMMARY: MATCH 31  DIFF 0' suite.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-windows-x86-64
           path: bin/*.exe
@@ -162,7 +162,7 @@ jobs:
           for t in gcc g++ gfortran cpp; do ln -sf /usr/bin/$t-11 /usr/local/bin/$t; done
           ln -sf gcc /usr/local/bin/cc && ln -sf g++ /usr/local/bin/c++
           gcc --version | sed -n 1p && gfortran --version | sed -n 1p && ldd --version | sed -n 1p
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: BOINC libraries (Ubuntu 20.04's package has only shared ones)
         run: PREFIX=$HOME/boinc bash build/build-boinc-libs.sh
       - name: Upstream source
@@ -179,7 +179,7 @@ jobs:
           grep -q 'SUMMARY: MATCH 31  DIFF 0' suite.txt
       - name: Collect
         run: mkdir -p out && cp $HOME/pk/src/GetDecics_cpu $HOME/pk/src/GetDecics_gpu out/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-linux-aarch64
           path: out/
@@ -196,7 +196,7 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: '15.0'   # PARI and BOINC are compiled for macOS 15, the program's minimum (the oldest macOS tested)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Tools
         run: brew install gcc gmp autoconf automake libtool pkgconf
       - name: Upstream source and PARI
@@ -229,7 +229,7 @@ jobs:
           grep -q 'SUMMARY: MATCH 2  DIFF 0' suite.txt
       - name: Collect
         run: mkdir -p out && cp $HOME/passiflora-work/src/GetDecics_cpu out/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-macos-${{ matrix.arch }}
           path: out/
@@ -242,8 +242,8 @@ jobs:
     needs: macos
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: bin-macos-*
           path: bins
@@ -259,7 +259,7 @@ jobs:
           bash build/fetch-upstream.sh $HOME/up
           bash build/test-suite-unix.sh $PWD/out/GetDecics_cpu $HOME/up/Test/dataFiles 2 $QUICK_WUS | tee suite.txt
           grep -q 'SUMMARY: MATCH 2  DIFF 0' suite.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-macos-universal
           path: out/
@@ -273,8 +273,8 @@ jobs:
       NDK: /home/runner/android-ndk-r27c
       W: /home/runner/nfa
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3   # PARI's Configure runs Android test programs: arm64 containers on this x86-64 runner
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v4   # PARI's Configure runs Android test programs: arm64 containers on this x86-64 runner
         with:
           platforms: arm64
       - name: NDK r27c and Termux's image
@@ -283,7 +283,7 @@ jobs:
           cd $HOME && wget -q https://dl.google.com/android/repository/android-ndk-r27c-linux.zip && unzip -q android-ndk-r27c-linux.zip
           docker pull -q --platform linux/arm64 termux/termux-docker:aarch64
       # the toolchain is saved as soon as it is built, so that a later failure does not cost another build
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v5
         id: gfortran
         with:
           path: ~/gfortran-android
@@ -291,7 +291,7 @@ jobs:
       - name: gfortran for Android (GNU binutils and GCC 15.2)
         if: steps.gfortran.outputs.cache-hit != 'true'
         run: PREFIX=$HOME/gfortran-android WORK=$HOME/gfb bash build/android/0-gfortran.sh
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v5
         if: steps.gfortran.outputs.cache-hit != 'true'
         with:
           path: ~/gfortran-android
@@ -319,7 +319,7 @@ jobs:
         run: tail -30 $W/*.log $HOME/gfb/*.log /tmp/boinc_*.log || true
       - name: Collect
         run: mkdir -p out && cp $W/src/GetDecics_cpu out/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-android-aarch64
           path: out/
@@ -331,8 +331,8 @@ jobs:
     needs: android
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: bin-android-aarch64
           path: bin
@@ -350,7 +350,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Upstream source
         run: |
           bash build/fetch-upstream.sh up
@@ -375,7 +375,7 @@ jobs:
         run: |
           cat suite.txt
           grep -q 'SUMMARY: MATCH 31  DIFF 0' suite.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-freebsd-x86-64
           path: out/
@@ -384,7 +384,7 @@ jobs:
   musa:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Upstream source
         run: |
           bash build/fetch-upstream.sh up
@@ -400,7 +400,7 @@ jobs:
             cd /work/pari && ./Configure --static --with-gmp --without-readline > /dev/null
             cd Olinux-x86_64 && PERL5LIB=/work/pari/src/desc:/work/pari/src/desc/PARI make -j4 lib-sta > /dev/null
             bash /b.sh'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: bin-musa
           path: work/out/
@@ -416,11 +416,11 @@ jobs:
     needs: [linux-x86-64, musa]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: bin-linux-x86-64
           path: bins/lin
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: bin-musa
           path: bins/musa
@@ -461,8 +461,8 @@ jobs:
         run: |
           echo "a build job did not succeed: no release"
           exit 1
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: bin-*
           path: bins
@@ -480,7 +480,7 @@ jobs:
           python3 build/make-release.py
           cp docs/INSTALL.txt dist/
           ls -l dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: packages
           path: dist/
